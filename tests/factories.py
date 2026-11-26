@@ -1,0 +1,60 @@
+"""Test data shaped like real Open-Meteo responses."""
+
+from datetime import date, timedelta
+
+from app.models import Location
+
+PRAHA = Location("Praha", "Hlavní město Praha", "Česko", 50.088, 14.4208, "Europe/Prague")
+
+# Scenario from the approved mockup: rain from 14:00, peak 75 % at 15:00.
+RAIN_PROBS = {6: 10, 7: 10, 8: 15, 9: 20, 10: 25, 11: 30, 12: 40, 13: 45, 14: 70,
+              15: 75, 16: 65, 17: 50, 18: 35, 19: 25, 20: 20, 21: 15, 22: 10}
+RAIN_PRECIP = {14: 0.8, 15: 1.2, 16: 0.9, 17: 0.4}
+RAIN_CODES = {13: 61, 14: 61, 15: 61, 16: 61, 17: 61}
+
+HOURS = 48
+
+
+def raw_forecast(
+    day: date = date(2026, 11, 26),
+    probs: dict[int, int] | None = None,
+    precip: dict[int, float] | None = None,
+    codes: dict[int, int] | None = None,
+    snow: dict[int, float] | None = None,
+    tz: str = "Europe/Prague",
+    current_time: str = "06:45",
+) -> dict:
+    """Build a forecast payload. Dict keys are hour offsets from midnight of `day` (0..47)."""
+    probs, precip, codes, snow = probs or {}, precip or {}, codes or {}, snow or {}
+    times = []
+    for i in range(HOURS):
+        d = day + timedelta(days=i // 24)
+        times.append(f"{d.isoformat()}T{i % 24:02d}:00")
+    days = [day, day + timedelta(days=1)]
+    return {
+        "latitude": 50.08,
+        "longitude": 14.42,
+        "timezone": tz,
+        "current": {
+            "time": f"{day.isoformat()}T{current_time}",
+            "temperature_2m": 2.0,
+            "apparent_temperature": -1.0,
+            "weather_code": 3,
+            "wind_speed_10m": 14.0,
+        },
+        "hourly": {
+            "time": times,
+            "temperature_2m": [3.0] * HOURS,
+            "precipitation_probability": [probs.get(i, 0) for i in range(HOURS)],
+            "precipitation": [precip.get(i, 0.0) for i in range(HOURS)],
+            "snowfall": [snow.get(i, 0.0) for i in range(HOURS)],
+            "weather_code": [codes.get(i, 3) for i in range(HOURS)],
+        },
+        "daily": {
+            "time": [d.isoformat() for d in days],
+            "temperature_2m_max": [6.0, 6.0],
+            "temperature_2m_min": [1.0, 1.0],
+            "sunrise": [f"{d.isoformat()}T07:29" for d in days],
+            "sunset": [f"{d.isoformat()}T16:04" for d in days],
+        },
+    }
