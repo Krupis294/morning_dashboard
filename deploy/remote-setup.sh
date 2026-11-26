@@ -6,7 +6,7 @@ APP_DIR=/opt/ranni-pocasi
 SERVICE=ranni-pocasi
 
 missing=()
-for pkg in python3 python3-venv; do
+for pkg in python3 python3-venv tzdata; do
   dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
 done
 if ((${#missing[@]})); then
@@ -17,7 +17,8 @@ fi
 id -u pocasi >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin pocasi
 
 [ -x "$APP_DIR/.venv/bin/python" ] || python3 -m venv "$APP_DIR/.venv"
-"$APP_DIR/.venv/bin/pip" install --quiet --disable-pip-version-check -r "$APP_DIR/requirements.txt"
+"$APP_DIR/.venv/bin/pip" install --quiet --disable-pip-version-check \
+  -r "$APP_DIR/requirements.txt" -c "$APP_DIR/constraints.txt"
 
 install -m 644 "$APP_DIR/deploy/$SERVICE.service" "/etc/systemd/system/$SERVICE.service"
 systemctl daemon-reload

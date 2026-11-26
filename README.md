@@ -8,12 +8,14 @@ Návrh: [docs/superpowers/specs/2026-11-26-ranni-pocasi-design.md](docs/superpow
 
 ```bash
 python -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pip install -r requirements-dev.txt -c constraints.txt
 .venv/bin/pytest
 POCASI_DATA_DIR=./data .venv/bin/uvicorn app.main:create_default_app --factory --reload --port 8000
 ```
 
 Stránka běží na <http://localhost:8000>. Nastavení a poslední stažená předpověď se ukládají do `./data`.
+
+Verze knihoven jsou připnuté v `constraints.txt`, aby kontejner dostal stejné verze, jaké prošly testy. Po povýšení knihoven ve vývojovém prostředí soubor obnov příkazem `.venv/bin/pip freeze > constraints.txt`.
 
 ## Založení kontejneru v Proxmoxu (jednou)
 
