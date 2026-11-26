@@ -2,6 +2,7 @@
 
 import logging
 import os
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -9,7 +10,7 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -66,6 +67,7 @@ def create_app(
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
     settings_path = data_dir / "settings.json"
     cache_path = data_dir / "forecast.json"
+    background = ThreadPoolExecutor(max_workers=4, thread_name_prefix="page")
 
     def render_settings(request: Request, values: dict, errors: dict, stops: list[dict], status: int = 200):
         # Hour and minute selects instead of <input type="time">, whose AM/PM display
@@ -97,10 +99,16 @@ def create_app(
         view = deps = None
         if settings.location is not None:
             now = clock()
+            # Departures run alongside the weather so a slow source does not add up.
+            pending = background.submit(departures_view, settings, now)
             result = get_forecast(settings.location, cache_path, client.forecast, now)
             view = build_dashboard_view(settings, result, now)
-            deps = departures_view(settings, now)
+            deps = pending.result()
         return templates.TemplateResponse(request, "dashboard.html", {"view": view, "departures": deps})
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():
+        return FileResponse(BASE_DIR / "static" / "favicon.ico", media_type="image/x-icon")
 
     @app.get("/odjezdy", response_class=HTMLResponse)
     def departures_fragment(request: Request):

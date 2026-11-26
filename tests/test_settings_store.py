@@ -110,3 +110,13 @@ def test_stops_form_values_roundtrip():
 def test_stop_code_and_platforms_are_uppercased():
     s, _ = parse_settings_form({**VALID, **STOP_FORM, "stop-0-code": " z50146 ", "stop-0-dir-0-platforms": "1a, 2"})
     assert s.stops[0].code == "Z50146" and s.stops[0].directions[0].platforms == ("1A", "2")
+
+
+def test_broken_stops_keep_other_settings(tmp_path):
+    path = tmp_path / "s.json"
+    save_settings(path, Settings(location=PRAHA, prob_threshold=40, stops=(TREB,)))
+    for broken in (None, "x", [{"code": "Z1"}], [{"code": "Z1", "directions": [{"name": "A"}]}]):
+        data = json.loads(path.read_text())
+        data["stops"] = broken
+        path.write_text(json.dumps(data))
+        assert load_settings(path) == Settings(location=PRAHA, prob_threshold=40)

@@ -22,7 +22,11 @@ log = logging.getLogger(__name__)
 
 
 class DepartureService:
-    """Fetches several stops in parallel under one time budget, with a short in-memory cache."""
+    """Fetches several stops in parallel under one time budget, with a short in-memory cache.
+
+    A stop that is still being fetched (e.g. DPO hangs) is not requested again; later calls
+    wait on the same request. Failures are logged once until the stop answers again.
+    """
 
     def __init__(
         self,
@@ -35,14 +39,38 @@ class DepartureService:
         self._timeout = timeout
         self._cache: dict[str, tuple[datetime, StopBoard]] = {}
         self._names: dict[str, str] = {}
+        self._in_flight: dict[str, Future] = {}
+        self._failing: set[str] = set()
         self._lock = threading.Lock()
-        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="dpo")
+        self._pool = ThreadPoolExecutor(max_workers=16, thread_name_prefix="dpo")
 
-    def _fetch_and_store(self, code: str, now: datetime) -> StopBoard:
-        board = self._fetch(code, now)
+    def _mark_failing(self, code: str, message: str) -> None:
+        with self._lock:
+            first = code not in self._failing
+            self._failing.add(code)
+        if first:
+            log.warning("DPO stop %s %s", code, message)
+
+    def _run(self, code: str, now: datetime) -> StopBoard:
+        try:
+            board = self._fetch(code, now)
+        except DpoError as exc:
+            with self._lock:
+                self._in_flight.pop(code, None)
+            self._mark_failing(code, f"failed: {exc}")
+            raise
+        except BaseException:
+            with self._lock:
+                self._in_flight.pop(code, None)
+            raise
         with self._lock:
             self._cache[code] = (now, board)
             self._names[code] = board.name
+            self._in_flight.pop(code, None)
+            recovered = code in self._failing
+            self._failing.discard(code)
+        if recovered:
+            log.info("DPO stop %s is back", code)
         return board
 
     def known_name(self, code: str) -> str | None:
@@ -58,22 +86,22 @@ class DepartureService:
                 cached = self._cache.get(code)
                 if cached and now - cached[0] < self._ttl:
                     result[code] = cached[1]
-        for code in codes:
-            if code not in result and code not in futures:
-                futures[code] = self._pool.submit(self._fetch_and_store, code, now)
+                elif code in self._in_flight:
+                    futures[code] = self._in_flight[code]
+                elif code not in futures:
+                    futures[code] = self._in_flight[code] = self._pool.submit(self._run, code, now)
 
         if futures:
             wait(futures.values(), timeout=self._timeout)
         for code, future in futures.items():
             if not future.done():
-                log.warning("DPO stop %s did not answer within %.1f s", code, self._timeout)
+                self._mark_failing(code, f"did not answer within {self._timeout:.1f} s")
                 result[code] = None
                 continue
             try:
                 result[code] = future.result()
-            except DpoError as exc:
-                log.warning("DPO stop %s failed: %s", code, exc)
-                result[code] = None
+            except DpoError:
+                result[code] = None  # already logged in _run
         return result
 
 
@@ -128,7 +156,7 @@ def build_departures_view(
                 minutes = math.floor((t.realtime - now).total_seconds() / 60)
                 if minutes < 1:
                     continue  # too late to catch, like the old board
-                delay = round((t.realtime - t.scheduled).total_seconds() / 60)
+                delay = math.floor((t.realtime - t.scheduled).total_seconds() / 60 + 0.5)
                 rows.append(DepartureRow(
                     line=t.line,
                     headsign=_headsign(t.headsign),

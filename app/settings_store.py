@@ -35,6 +35,19 @@ def _parse_time(value: str) -> time:
     return time(int(hours), int(minutes))
 
 
+def _load_stops(raw) -> tuple[Stop, ...]:
+    """Stops are optional: a damaged list must not cost the user their city and thresholds."""
+    try:
+        return tuple(
+            Stop(code=str(st["code"]), directions=tuple(
+                Direction(name=str(d["name"]), platforms=tuple(str(p) for p in d["platforms"]))
+                for d in st["directions"]))
+            for st in raw or []
+        )
+    except (KeyError, TypeError, ValueError):
+        return ()
+
+
 def load_settings(path: Path) -> Settings:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -47,12 +60,7 @@ def load_settings(path: Path) -> Settings:
             watch_until=_parse_time(data["watch_until"]),
             prob_threshold=int(data["prob_threshold"]),
             mm_threshold=float(data["mm_threshold"]),
-            stops=tuple(
-                Stop(code=str(st["code"]), directions=tuple(
-                    Direction(name=str(d["name"]), platforms=tuple(str(p) for p in d["platforms"]))
-                    for d in st["directions"]))
-                for st in data.get("stops", [])
-            ),
+            stops=_load_stops(data.get("stops")),
         )
     except (OSError, ValueError, KeyError, TypeError, ZoneInfoNotFoundError):
         return Settings()

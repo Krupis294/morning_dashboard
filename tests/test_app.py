@@ -1,4 +1,5 @@
 import logging
+import time as time_mod
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -207,3 +208,39 @@ def test_settings_post_saves_stops(client, tmp_path):
 def test_settings_stop_error_keeps_input(client):
     r = client.post("/nastaveni", data={**VALID, **STOP_FORM, "stop-0-code": "Z 1"})
     assert r.status_code == 400 and "Zadej kód zastávky, třeba Z50146." in r.text and 'value="Z 1"' in r.text
+
+
+def test_weather_and_departures_are_fetched_at_the_same_time(tmp_path):
+    class SlowClient(FakeClient):
+        def forecast(self, location):
+            time_mod.sleep(0.6)
+            return super().forecast(location)
+
+    class SlowDepartures(FakeDepartures):
+        def boards(self, codes, now):
+            time_mod.sleep(0.6)
+            return super().boards(codes, now)
+
+    save_settings(tmp_path / "settings.json", Settings(location=PRAHA, stops=(TREB,)))
+    c = TestClient(create_app(tmp_path, SlowClient(), clock, SlowDepartures()))
+    start = time_mod.monotonic()
+    text = c.get("/").text
+    assert time_mod.monotonic() - start < 1.0
+    assert "Vezmi si deštník." in text and "Třebovická" in text
+
+
+def test_tram_starts_at_far_end_until_script_moves_it(tmp_path):
+    text = _make_with_stops(tmp_path, FakeDepartures()).get("/odjezdy").text
+    assert 'style="--pos: 0"' in text and "--pos: 0." not in text
+
+
+def test_page_titles_say_dashboard(client_with_praha):
+    assert "<title>Dashboard</title>" in client_with_praha.get("/").text
+    assert "<title>Nastavení · Dashboard</title>" in client_with_praha.get("/nastaveni").text
+
+
+def test_favicons_are_served(client):
+    page = client.get("/").text
+    assert 'rel="icon" href="/static/favicon.svg"' in page and 'rel="apple-touch-icon"' in page
+    for path in ("/static/favicon.svg", "/static/favicon-32.png", "/static/apple-touch-icon.png", "/favicon.ico"):
+        assert client.get(path).status_code == 200, path

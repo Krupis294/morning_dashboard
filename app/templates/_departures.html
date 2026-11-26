@@ -12,7 +12,7 @@
       {% for d in stop.directions %}
       <div class="dep-dir">
         <h4 class="dep-dir__name"><i class="ph ph-arrow-right" aria-hidden="true"></i>{{ d.name }}</h4>
-        <div class="rail{% if d.tram_pos is none %} tram--idle{% endif %}" style="--pos: {{ '%.3f' % (d.tram_pos or 0) }}" aria-hidden="true">
+        <div class="rail{% if d.tram_pos is none %} tram--idle{% endif %}" style="--pos: 0" aria-hidden="true">
           <div class="rail__track"><div class="rail__mover">{% include "_tram.svg.html" %}</div></div>
           <i class="ph ph-map-pin rail__stop"></i>
         </div>

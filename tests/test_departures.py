@@ -1,3 +1,5 @@
+import logging
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -100,3 +102,48 @@ def test_tram_position():
 def test_failed_stop():
     s = build_departures_view((TREB,), {"Z50146": None}, NOW).stops[0]
     assert s.failed and s.title == "Z50146" and s.directions == ()
+
+
+def test_many_slow_stops_do_not_starve_fast_ones():
+    def fetch(code, now):
+        if code.startswith("SLOW"):
+            time.sleep(1.5)
+        return StopBoard(code, ())
+
+    r = DepartureService(fetch, timeout=0.4).boards(["SLOW1", "SLOW2", "SLOW3", "SLOW4", "FAST1", "FAST2"], NOW)
+    assert r["FAST1"] is not None and r["FAST2"] is not None and r["SLOW1"] is None
+
+
+def test_hung_stop_is_not_requested_again_while_in_flight():
+    release = threading.Event()
+    calls = []
+
+    def fetch(code, now):
+        calls.append(code)
+        release.wait(2)
+        return StopBoard(code, ())
+
+    svc = DepartureService(fetch, timeout=0.2)
+    svc.boards(["Z1"], NOW)
+    svc.boards(["Z1"], NOW + timedelta(seconds=30))
+    release.set()
+    assert calls == ["Z1"]
+
+
+def test_delay_rounds_half_up():
+    v = build_departures_view((TREB,), {"Z50146": board(trip("7", "X", "1", 600, delay_s=150))}, NOW)
+    assert v.stops[0].directions[0].rows[0].delay == 3
+
+
+def test_repeated_failures_log_once_then_recovery(caplog):
+    fetch = Fetch(fail={"Z1"})
+    svc = DepartureService(fetch, ttl=timedelta(0))
+    with caplog.at_level(logging.WARNING, logger="app.departures"):
+        svc.boards(["Z1"], NOW)
+        svc.boards(["Z1"], NOW + timedelta(seconds=30))
+        svc.boards(["Z1"], NOW + timedelta(seconds=60))
+    assert caplog.text.count("Z1 failed") == 1
+    fetch.fail.clear()
+    with caplog.at_level(logging.INFO, logger="app.departures"):
+        svc.boards(["Z1"], NOW + timedelta(seconds=90))
+    assert "Z1 is back" in caplog.text

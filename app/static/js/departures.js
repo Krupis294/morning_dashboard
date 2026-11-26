@@ -61,6 +61,7 @@
 
   function markStale() {
     const label = section.querySelector(".departures__updated");
+    if (!label) return;
     label.textContent = `neaktuální, naposledy ${lastOk}`;
     label.classList.add("departures__updated--stale");
   }
@@ -76,8 +77,11 @@
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const html = (await response.text()).trim();
       if (!html) {
-        section.remove(); // all stops were removed in the settings
-        stop();
+        // All stops were removed (maybe on another device): hide the section but keep
+        // polling, so it comes back as soon as stops are added again.
+        section.hidden = true;
+        section.replaceChildren();
+        failures = 0;
         return;
       }
       const tpl = document.createElement("template");
