@@ -90,3 +90,26 @@ def trip(line: str, headsign: str, platform: str, in_s: int, delay_s: int = 0, m
 def raw_stop(trips: list[dict], name: str = "Třebovická", status: str = "ok") -> dict:
     return {"status": status, "err_msg": "", "err_code": 0,
             "data": {"stop": {"name": name, "id": "Z50146", "trips": trips}}}
+
+# The Hacker News RSS feed.
+THN_IMG = "https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsE/s1600/gitcat.jpg"
+
+
+def rss_item(title="North Korea-Linked PolinRider Poisons Over 7,600 GitHub Repositories",
+             link="https://thehackernews.com/2026/11/north-korea-linked-polinrider-poisons.html",
+             pub="Thu, 26 Nov 2026 20:43:41 +0530",
+             desc="The threat actors behind the PolinRider campaign have been observed planting a Python loader.",
+             image=THN_IMG) -> dict:
+    return {"title": title, "link": link, "pub": pub, "desc": desc, "image": image}
+
+
+def rss(items: list[dict]) -> bytes:
+    from xml.sax.saxutils import escape
+    parts = []
+    for it in items:
+        enclosure = f'<enclosure url="{escape(it["image"])}" type="image/jpeg" length="1"/>' if it["image"] else ""
+        link = f"<link>{escape(it['link'])}</link>" if it["link"] is not None else ""
+        parts.append(f"<item><title>{escape(it['title'])}</title>{link}<pubDate>{it['pub']}</pubDate>"
+                     f"<description>{escape(it['desc'])}</description>{enclosure}</item>")
+    return ('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>The Hacker News</title>'
+            + "".join(parts) + "</channel></rss>").encode()
