@@ -1,0 +1,257 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css">
+
+<style>
+  .wx {
+    --bg: #f3f4f6;
+    --surface: #ffffff;
+    --text: #15171a;
+    --text-2: #5a606a;
+    --text-3: #8b919b;
+    --line: #e2e5ea;
+    --accent: #2b56cc;
+    --accent-ink: #ffffff;
+    --accent-soft: #e5ebfa;
+    --warn: #b4441f;
+    font-family: "Geist", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+  @media (prefers-color-scheme: dark) {
+    .wx {
+      --bg: #0e1012;
+      --surface: #171a1e;
+      --text: #eceef1;
+      --text-2: #a0a6b0;
+      --text-3: #6d737d;
+      --line: #282c32;
+      --accent: #7393ff;
+      --accent-ink: #0e1012;
+      --accent-soft: rgba(115, 147, 255, 0.14);
+      --warn: #f08a63;
+    }
+  }
+  .wx section { margin-bottom: 3rem; }
+  .wx .sec-h { font-size: 1.1rem; font-weight: 600; margin-bottom: .35rem; font-family: system-ui, sans-serif; }
+  .wx .sec-p { color: var(--text-secondary); font-size: .9rem; margin-bottom: 1.1rem; max-width: 70ch; font-family: system-ui, sans-serif; }
+  .muted { color: var(--text-2); }
+
+  /* ---------- desktop ---------- */
+  .desk-wrap { overflow-x: auto; padding-bottom: 6px; }
+  .desk { width: 1040px; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 32px 40px 36px; }
+  .d-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 28px; }
+  .d-city { font-weight: 600; font-size: 1.15rem; }
+  .d-date { color: var(--text-2); font-size: .92rem; }
+  .d-gear { font-size: 1.5rem; color: var(--text-2); }
+  .d-main { display: grid; grid-template-columns: 7fr 5fr; gap: 48px; align-items: end; padding-bottom: 28px; border-bottom: 1px solid var(--line); }
+  .d-verdict i { font-size: 2.6rem; color: var(--accent); }
+  .d-verdict h1 { font-size: 3.8rem; line-height: 1.02; letter-spacing: -0.035em; font-weight: 700; margin: 10px 0 12px; }
+  .d-verdict p { color: var(--text-2); font-size: 1.1rem; line-height: 1.45; }
+  .d-verdict b { color: var(--text); font-weight: 600; }
+  .d-now { display: flex; align-items: center; gap: 16px; margin-bottom: 22px; }
+  .d-now .t { font-size: 3.6rem; font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
+  .d-now i { font-size: 2.4rem; color: var(--text-2); margin-left: auto; }
+  .d-details { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; }
+  .d-details div { display: flex; gap: 10px; align-items: center; font-size: .9rem; }
+  .d-details i { font-size: 1.25rem; color: var(--text-3); }
+  .d-details b { display: block; font-weight: 600; font-size: 1rem; }
+  .d-label { font-size: .9rem; font-weight: 600; margin: 24px 0 10px; display: flex; justify-content: space-between; }
+  .d-label span { color: var(--text-3); font-weight: 500; }
+  .d-hours { display: grid; grid-template-columns: repeat(16, 1fr); gap: 6px; }
+
+  .hr { background: var(--surface); border-radius: 12px; padding: 10px 0; text-align: center; display: flex; flex-direction: column; gap: 6px; font-size: .82rem; }
+  .hr i { font-size: 1.25rem; color: var(--text-2); }
+  .hr .tt { font-weight: 600; font-size: .95rem; }
+  .hr .pp { color: var(--text-3); font-size: .75rem; }
+  .hr.wet { background: var(--accent-soft); }
+  .hr.wet i, .hr.wet .pp { color: var(--accent); }
+  .hr.out { opacity: .45; }
+  .hr.end { box-shadow: inset 0 0 0 1.5px var(--accent); }
+
+  /* ---------- verdict states ---------- */
+  .states { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+  .st { background: var(--bg); border: 1px solid var(--line); border-radius: 20px; padding: 18px 18px 20px; }
+  .st .tag { font-size: .78rem; color: var(--text-3); margin-bottom: 14px; font-family: system-ui, sans-serif; }
+  .st .day { display: inline-block; font-size: .8rem; font-weight: 600; color: var(--text-2); background: var(--surface); border-radius: 8px; padding: 3px 8px; margin-bottom: 10px; }
+  .st i.big { font-size: 2rem; color: var(--accent); }
+  .st h1 { font-size: 1.9rem; line-height: 1.05; letter-spacing: -0.03em; font-weight: 700; margin: 6px 0 8px; }
+  .st p { color: var(--text-2); font-size: .92rem; line-height: 1.45; }
+  .st p b { color: var(--text); font-weight: 600; }
+  .st.calm i.big { color: var(--text-2); }
+  .st.err i.big { color: var(--warn); }
+  .st.err h1 { font-size: 1.45rem; }
+
+  /* ---------- settings ---------- */
+  .set-wrap { display: grid; grid-template-columns: minmax(0, 360px) 1fr; gap: 28px; align-items: start; }
+  @media (max-width: 760px) { .set-wrap { grid-template-columns: 1fr; } }
+  .phone { width: 100%; max-width: 360px; background: var(--bg); border: 1px solid var(--line); border-radius: 28px; padding: 22px 18px 24px; display: flex; flex-direction: column; gap: 22px; }
+  .s-top { display: flex; align-items: center; gap: 10px; }
+  .s-top i { font-size: 1.35rem; color: var(--text-2); }
+  .s-top h1 { font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; }
+  .field { display: flex; flex-direction: column; gap: 7px; }
+  .field label { font-size: .88rem; font-weight: 600; }
+  .field .help { font-size: .8rem; color: var(--text-2); line-height: 1.4; }
+  .inp { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 1rem; display: flex; align-items: center; gap: 10px; }
+  .inp i { color: var(--text-3); font-size: 1.1rem; }
+  .inp.focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .drop { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin-top: -2px; }
+  .drop div { padding: 10px 14px; font-size: .9rem; }
+  .drop div + div { border-top: 1px solid var(--line); }
+  .drop div.on { background: var(--accent-soft); }
+  .drop small { color: var(--text-2); display: block; font-size: .78rem; }
+  .range { display: flex; align-items: center; gap: 12px; }
+  .track { flex: 1; height: 6px; border-radius: 999px; background: var(--line); position: relative; }
+  .track .fill { position: absolute; inset: 0 50% 0 0; background: var(--accent); border-radius: 999px; }
+  .track .knob { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); transform: translate(-50%, -50%); }
+  .range b { min-width: 3.2em; text-align: right; font-size: 1rem; }
+  .btn { background: var(--accent); color: var(--accent-ink); border-radius: 12px; padding: 14px; text-align: center; font-weight: 600; font-size: 1rem; }
+  .set-notes { font-size: .9rem; color: var(--text-secondary); line-height: 1.55; font-family: system-ui, sans-serif; }
+  .set-notes li { margin: 0 0 .5rem 1.1rem; }
+</style>
+
+<h2>Varianta A v detailu</h2>
+<p class="subtitle">Tři věci ke kontrole: jak vypadá na počítači, jak vypadají různé verdikty a jak vypadá nastavení. Všechna data jsou ukázková.</p>
+
+<div class="wx">
+
+  <!-- ========== 1. DESKTOP ========== -->
+  <section>
+    <div class="sec-h">1. Na počítači</div>
+    <p class="sec-p">Stejný obsah jako na mobilu, jen rozložený do šířky. Verdikt vlevo, teplota a detaily vpravo, hodiny se vejdou celé bez posouvání. Pokud je panel úzký, posuň náhled do strany.</p>
+    <div class="desk-wrap">
+      <div class="desk">
+        <div class="d-top">
+          <div><div class="d-city">Praha</div><div class="d-date">čtvrtek 26. listopadu</div></div>
+          <i class="ph ph-gear-six d-gear"></i>
+        </div>
+        <div class="d-main">
+          <div class="d-verdict">
+            <i class="ph-fill ph-umbrella"></i>
+            <h1>Vezmi si deštník.</h1>
+            <p>Od <b>14:00</b> prší, nejvíc <b>75 %</b> v 15:00. Hlídám do 17:00.</p>
+          </div>
+          <div>
+            <div class="d-now">
+              <div class="t">2°</div>
+              <div>Zataženo<br><span class="muted">max 6°, min 1°</span></div>
+              <i class="ph ph-cloud"></i>
+            </div>
+            <div class="d-details">
+              <div><i class="ph ph-wind"></i><span><b>14 km/h</b><span class="muted">vítr</span></span></div>
+              <div><i class="ph ph-thermometer-simple"></i><span><b>-1°</b><span class="muted">pocitově</span></span></div>
+              <div><i class="ph ph-sun-horizon"></i><span><b>7:29</b><span class="muted">východ</span></span></div>
+              <div><i class="ph ph-moon"></i><span><b>16:04</b><span class="muted">západ</span></span></div>
+            </div>
+          </div>
+        </div>
+        <div class="d-label">Po hodinách <span>hlídám do 17:00</span></div>
+        <div class="d-hours">
+          <div class="hr"><span>7</span><i class="ph ph-cloud"></i><span class="tt">2°</span><span class="pp">10 %</span></div>
+          <div class="hr"><span>8</span><i class="ph ph-cloud"></i><span class="tt">3°</span><span class="pp">15 %</span></div>
+          <div class="hr"><span>9</span><i class="ph ph-cloud"></i><span class="tt">4°</span><span class="pp">20 %</span></div>
+          <div class="hr"><span>10</span><i class="ph ph-cloud"></i><span class="tt">5°</span><span class="pp">25 %</span></div>
+          <div class="hr"><span>11</span><i class="ph ph-cloud"></i><span class="tt">5°</span><span class="pp">30 %</span></div>
+          <div class="hr"><span>12</span><i class="ph ph-cloud"></i><span class="tt">6°</span><span class="pp">40 %</span></div>
+          <div class="hr"><span>13</span><i class="ph ph-cloud-rain"></i><span class="tt">6°</span><span class="pp">45 %</span></div>
+          <div class="hr wet"><span>14</span><i class="ph ph-cloud-rain"></i><span class="tt">6°</span><span class="pp">70 %</span></div>
+          <div class="hr wet"><span>15</span><i class="ph ph-cloud-rain"></i><span class="tt">5°</span><span class="pp">75 %</span></div>
+          <div class="hr wet"><span>16</span><i class="ph ph-cloud-rain"></i><span class="tt">5°</span><span class="pp">65 %</span></div>
+          <div class="hr wet end"><span>17</span><i class="ph ph-cloud-rain"></i><span class="tt">4°</span><span class="pp">50 %</span></div>
+          <div class="hr out"><span>18</span><i class="ph ph-cloud"></i><span class="tt">4°</span><span class="pp">35 %</span></div>
+          <div class="hr out"><span>19</span><i class="ph ph-cloud"></i><span class="tt">3°</span><span class="pp">25 %</span></div>
+          <div class="hr out"><span>20</span><i class="ph ph-cloud"></i><span class="tt">3°</span><span class="pp">20 %</span></div>
+          <div class="hr out"><span>21</span><i class="ph ph-cloud"></i><span class="tt">2°</span><span class="pp">15 %</span></div>
+          <div class="hr out"><span>22</span><i class="ph ph-cloud"></i><span class="tt">2°</span><span class="pp">10 %</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 2. STATES ========== -->
+  <section>
+    <div class="sec-h">2. Různé verdikty</div>
+    <p class="sec-p">Horní část obrazovky podle toho, co předpověď říká. Modrá znamená „vezmi si něco s sebou“, šedá znamená klid.</p>
+    <div class="states">
+      <div class="st">
+        <div class="tag">Bude pršet</div>
+        <i class="ph-fill ph-umbrella big"></i>
+        <h1>Vezmi si deštník.</h1>
+        <p>Od <b>14:00</b> prší, nejvíc <b>75 %</b> v 15:00. Hlídám do 17:00.</p>
+      </div>
+      <div class="st">
+        <div class="tag">Bude sněžit</div>
+        <i class="ph ph-snowflake big"></i>
+        <h1>Vezmi si deštník.</h1>
+        <p>Od <b>9:00</b> sněží, nejvíc <b>60 %</b> v 11:00. Hlídám do 17:00.</p>
+      </div>
+      <div class="st calm">
+        <div class="tag">Nic nehrozí</div>
+        <i class="ph ph-sun big"></i>
+        <h1>Deštník nech doma.</h1>
+        <p>Do 17:00 nejvýš <b>15 %</b> šance na srážky.</p>
+      </div>
+      <div class="st calm">
+        <div class="tag">Otevřeno večer, po 17:00</div>
+        <span class="day">Zítra, pátek 27. 11.</span><br>
+        <i class="ph ph-sun big"></i>
+        <h1>Deštník nech doma.</h1>
+        <p>Zítra do 17:00 nejvýš <b>20 %</b> šance na srážky.</p>
+      </div>
+      <div class="st err">
+        <div class="tag">Předpověď nejde stáhnout</div>
+        <i class="ph ph-cloud-slash big"></i>
+        <h1>Nemám čerstvou předpověď.</h1>
+        <p>Ukazuji poslední známou z <b>5:30</b>. Zkusím to znovu za chvíli.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== 3. SETTINGS ========== -->
+  <section>
+    <div class="sec-h">3. Nastavení</div>
+    <p class="sec-p">Otevře se přes ozubené kolečko vpravo nahoře.</p>
+    <div class="set-wrap">
+      <div class="phone">
+        <div class="s-top"><i class="ph ph-arrow-left"></i><h1>Nastavení</h1></div>
+
+        <div class="field">
+          <label>Město</label>
+          <div class="inp focus"><i class="ph ph-magnifying-glass"></i>Prah</div>
+          <div class="drop">
+            <div class="on">Praha<small>Hlavní město Praha, Česko</small></div>
+            <div>Prachatice<small>Jihočeský kraj, Česko</small></div>
+            <div>Praha-Libuš<small>Hlavní město Praha, Česko</small></div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Hlídat do</label>
+          <div class="inp"><i class="ph ph-clock"></i>17:00</div>
+          <span class="help">Obvykle čas, kdy jdeš z práce domů.</span>
+        </div>
+
+        <div class="field">
+          <label>Deštník od šance na srážky</label>
+          <div class="range"><div class="track"><div class="fill"></div><div class="knob"></div></div><b>50 %</b></div>
+        </div>
+
+        <div class="field">
+          <label>Deštník od množství srážek</label>
+          <div class="inp">0,3 mm za hodinu</div>
+          <span class="help">Stačí jedna hodina nad kteroukoli z obou hranic.</span>
+        </div>
+
+        <div class="btn">Uložit</div>
+      </div>
+
+      <ul class="set-notes">
+        <li>Město se hledá podle názvu, vybereš ze seznamu. Pod tím se uloží souřadnice, takže nehrozí záměna dvou míst se stejným jménem.</li>
+        <li>Nastavení se ukládá na serveru, platí pro mobil i počítač zároveň.</li>
+        <li>Žádné přihlášení. Stránka bude jen v domácí síti.</li>
+      </ul>
+    </div>
+  </section>
+
+</div>
