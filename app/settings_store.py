@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from app.models import Location, Settings
 
 ERR_CITY = "Vyber město ze seznamu."
-ERR_TIME = "Zadej čas ve tvaru HH:MM."
+ERR_TIME = "Vyber platný čas."
 ERR_PROB = "Zadej číslo od 0 do 100."
 ERR_MM = "Zadej číslo od 0,1 do 10."
 
@@ -85,7 +85,7 @@ def parse_settings_form(form: Mapping[str, str]) -> tuple[Settings | None, dict[
         errors["city"] = ERR_CITY
 
     try:
-        watch_until = _parse_time(form.get("watch_until", "").strip())
+        watch_until = time(int(form.get("watch_hour", "").strip()), int(form.get("watch_minute", "").strip()))
     except ValueError:
         errors["watch_until"] = ERR_TIME
 

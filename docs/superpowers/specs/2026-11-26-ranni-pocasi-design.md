@@ -111,7 +111,7 @@ Na počítači (od cca 1024 px): nahoře dvousloupcově, verdikt vlevo (širší
 Mobilní stránka, otevírá se přes ozubené kolečko, šipka zpět vede na hlavní stránku. Popisky nad poli, nápověda pod poli.
 
 - **Město:** pole s vyhledáváním podle názvu, pod ním seznam výsledků (název + kraj a stát). Uloží se název, kraj, stát, zeměpisná šířka a délka a časová zóna. Bez výběru ze seznamu nelze uložit.
-- **Hlídat do:** čas (HH:MM), nápověda „Obvykle čas, kdy jdeš z práce domů.“ Výchozí 17:00.
+- **Hlídat do:** výběr hodiny (0–23) a minuty (po 5 minutách), vždy ve 24h formátu bez ohledu na jazyk zařízení. Nápověda „Obvykle čas, kdy jdeš z práce domů.“ Výchozí 17:00.
 - **Deštník od šance na srážky:** posuvník 0–100 %, krok 5. Výchozí 50 %.
 - **Deštník od množství srážek:** číslo v mm za hodinu, krok 0,1. Výchozí 0,3. Nápověda „Stačí jedna hodina nad kteroukoli z obou hranic.“
 - Tlačítko **Uložit**.

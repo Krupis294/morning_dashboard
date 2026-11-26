@@ -23,6 +23,14 @@ BASE_DIR = Path(__file__).parent
 log = logging.getLogger(__name__)
 SEARCH_ERROR = "Hledání teď nefunguje."
 _CITY_FIELDS = ("city_name", "city_admin1", "city_country", "city_latitude", "city_longitude", "city_timezone")
+MINUTE_STEPS = range(0, 60, 5)
+
+
+def _to_int(value: str | None) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
 
 
 def _form_values(settings: Settings) -> dict[str, str]:
@@ -37,7 +45,8 @@ def _form_values(settings: Settings) -> dict[str, str]:
             city_longitude=str(loc.longitude),
             city_timezone=loc.timezone,
         )
-    values["watch_until"] = f"{settings.watch_until.hour:02d}:{settings.watch_until.minute:02d}"
+    values["watch_hour"] = str(settings.watch_until.hour)
+    values["watch_minute"] = str(settings.watch_until.minute)
     values["prob_threshold"] = str(settings.prob_threshold)
     values["mm_threshold"] = f"{settings.mm_threshold:g}".replace(".", ",")
     return values
@@ -51,8 +60,16 @@ def create_app(data_dir: Path, client: OpenMeteoClient, clock: Callable[[], date
     cache_path = data_dir / "forecast.json"
 
     def render_settings(request: Request, values: dict, errors: dict, status: int = 200):
+        # Hour and minute selects instead of <input type="time">, whose AM/PM display
+        # depends on the device language and cannot be forced to 24 h.
+        hour, minute = _to_int(values.get("watch_hour")), _to_int(values.get("watch_minute"))
+        minutes = set(MINUTE_STEPS)
+        if minute is not None and 0 <= minute < 60:
+            minutes.add(minute)  # keep an unusual saved minute selectable
         return templates.TemplateResponse(
-            request, "settings.html", {"values": values, "errors": errors, "city_fields": _CITY_FIELDS},
+            request, "settings.html",
+            {"values": values, "errors": errors, "city_fields": _CITY_FIELDS,
+             "hour_selected": hour, "minute_selected": minute, "minutes": sorted(minutes)},
             status_code=status,
         )
 

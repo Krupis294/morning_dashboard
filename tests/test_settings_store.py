@@ -34,10 +34,15 @@ def test_city_must_come_from_search():
     assert errors["city"] == "Vyber město ze seznamu."
 
 
+def test_time_from_hour_and_minute():
+    s, _ = parse_settings_form({**VALID, "watch_hour": "7", "watch_minute": "35"})
+    assert s.watch_until == time(7, 35)
+
+
 def test_invalid_time():
-    for bad in ("25:00", "abc", ""):
-        _, errors = parse_settings_form({**VALID, "watch_until": bad})
-        assert errors["watch_until"] == "Zadej čas ve tvaru HH:MM."
+    for field, bad in (("watch_hour", "24"), ("watch_minute", "60"), ("watch_hour", "abc"), ("watch_minute", "")):
+        _, errors = parse_settings_form({**VALID, field: bad})
+        assert errors["watch_until"] == "Vyber platný čas."
 
 
 def test_threshold_ranges():

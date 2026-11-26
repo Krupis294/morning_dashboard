@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import datetime, time
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -73,7 +73,11 @@ def test_dashboard_survives_api_outage_without_cache(client_with_praha_failing):
 
 def test_settings_form_prefilled(client_with_praha):
     r = client_with_praha.get("/nastaveni")
-    assert 'value="17:00"' in r.text and 'value="Praha"' in r.text
+    assert 'value="Praha"' in r.text
+    assert 'type="time"' not in r.text  # the native picker shows AM/PM on some devices
+    assert '<option value="17" selected>17</option>' in r.text
+    assert '<option value="0" selected>00</option>' in r.text
+    assert '<option value="23">23</option>' in r.text
 
 
 def test_settings_post_saves_and_redirects(client, tmp_path):
@@ -83,8 +87,8 @@ def test_settings_post_saves_and_redirects(client, tmp_path):
 
 
 def test_settings_post_shows_errors(client):
-    r = client.post("/nastaveni", data={**VALID, "watch_until": "99:99"})
-    assert r.status_code == 400 and "Zadej čas ve tvaru HH:MM." in r.text
+    r = client.post("/nastaveni", data={**VALID, "watch_hour": "99"})
+    assert r.status_code == 400 and "Vyber platný čas." in r.text
 
 
 def test_city_search(tmp_path):
@@ -111,3 +115,9 @@ def test_no_dashes_in_pages(client_with_praha):
 
 def test_static_css_is_served(client):
     assert client.get("/static/css/app.css").status_code == 200
+
+
+def test_unusual_saved_minute_stays_selectable(tmp_path):
+    save_settings(tmp_path / "settings.json", Settings(location=PRAHA, watch_until=time(16, 7)))
+    r = TestClient(create_app(tmp_path, FakeClient(), clock)).get("/nastaveni")
+    assert '<option value="7" selected>07</option>' in r.text

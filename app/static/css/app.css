@@ -227,6 +227,20 @@ a { color: inherit; }
 .input input::placeholder { color: var(--text-3); }
 .unit { color: var(--text-2); font-size: 0.9rem; white-space: nowrap; }
 
+.time-pick { display: flex; align-items: center; gap: 8px; }
+.time-pick .input { flex: 1; }
+.time-pick__sep { color: var(--text-2); font-weight: 600; font-size: 1.1rem; }
+.input select {
+  flex: 1; min-width: 0;
+  padding: 12px 0;
+  border: 0; outline: 0; background: transparent;
+  -webkit-appearance: none; appearance: none;
+  color: var(--text); font: inherit; font-size: 1rem;
+  cursor: pointer;
+}
+.input select option { background: var(--surface); color: var(--text); }
+.input .ph-caret-down { pointer-events: none; font-size: 0.95rem; }
+
 .results {
   list-style: none;
   background: var(--surface);

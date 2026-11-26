@@ -23,10 +23,22 @@
   </div>
 
   <div class="field">
-    <label for="watch_until">Hlídat do</label>
-    <div class="input{% if errors.watch_until %} input--error{% endif %}">
-      <i class="ph ph-clock" aria-hidden="true"></i>
-      <input id="watch_until" name="watch_until" type="time" value="{{ values.watch_until }}">
+    <label for="watch_hour">Hlídat do</label>
+    <div class="time-pick">
+      <div class="input{% if errors.watch_until %} input--error{% endif %}">
+        <i class="ph ph-clock" aria-hidden="true"></i>
+        <select id="watch_hour" name="watch_hour" aria-label="Hlídat do, hodina">
+          {% for h in range(24) %}<option value="{{ h }}"{% if h == hour_selected %} selected{% endif %}>{{ h }}</option>{% endfor %}
+        </select>
+        <i class="ph ph-caret-down" aria-hidden="true"></i>
+      </div>
+      <span class="time-pick__sep" aria-hidden="true">:</span>
+      <div class="input{% if errors.watch_until %} input--error{% endif %}">
+        <select id="watch_minute" name="watch_minute" aria-label="Hlídat do, minuta">
+          {% for m in minutes %}<option value="{{ m }}"{% if m == minute_selected %} selected{% endif %}>{{ '%02d' % m }}</option>{% endfor %}
+        </select>
+        <i class="ph ph-caret-down" aria-hidden="true"></i>
+      </div>
     </div>
     <p class="help">Obvykle čas, kdy jdeš z práce domů.</p>
     {% if errors.watch_until %}<p class="error">{{ errors.watch_until }}</p>{% endif %}
