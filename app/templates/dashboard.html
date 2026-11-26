@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+{% if view is none %}
+<header class="top">
+  <div><div class="top__city">Ranní počasí</div></div>
+  <a class="icon-btn" href="/nastaveni" aria-label="Nastavení"><i class="ph ph-gear-six" aria-hidden="true"></i></a>
+</header>
+<section class="verdict verdict--empty">
+  <i class="ph ph-map-pin verdict__icon" aria-hidden="true"></i>
+  <h1 class="verdict__headline">Nejdřív nastav město.</h1>
+  <p class="verdict__sentence">Pak tu každé ráno uvidíš, jestli si máš vzít deštník.</p>
+  <a class="btn" href="/nastaveni">Otevřít nastavení</a>
+</section>
+{% else %}
+<header class="top">
+  <div>
+    <div class="top__city">{{ view.city }}</div>
+    <div class="top__date">{{ view.date_label }}</div>
+  </div>
+  <a class="icon-btn" href="/nastaveni" aria-label="Nastavení"><i class="ph ph-gear-six" aria-hidden="true"></i></a>
+</header>
+
+<div class="dash">
+  <section class="verdict verdict--{{ view.kind }}">
+    {% if view.day_tag %}<span class="day-tag">{{ view.day_tag }}</span>{% endif %}
+    <i class="{{ view.icon }} verdict__icon" aria-hidden="true"></i>
+    <h1 class="verdict__headline">{{ view.headline }}</h1>
+    <p class="verdict__sentence">{{ view.sentence }}</p>
+    {% if view.stale_note %}<p class="verdict__stale">{{ view.stale_note }}</p>{% endif %}
+  </section>
+
+  {% if view.kind != "no_data" %}
+  <section class="now" aria-label="Teď">
+    <div class="now__temp">{{ view.now_temp }}</div>
+    <div class="now__meta">{{ view.now_desc }}<br><span class="muted">{{ view.max_min }}</span></div>
+    <i class="{{ view.now_icon }} now__icon" aria-hidden="true"></i>
+  </section>
+
+  <section class="hours-block" aria-label="Po hodinách">
+    <h2 class="block-label">Po hodinách <span>{{ view.watch_label }}</span></h2>
+    <ol class="hours">
+      {% for t in view.hours %}
+      <li class="hour{% if t.state %} hour--{{ t.state }}{% endif %}{% if t.is_end %} hour--end{% endif %}">
+        <span>{{ t.label }}</span>
+        <i class="{{ t.icon }}" aria-hidden="true"></i>
+        <span class="hour__temp">{{ t.temp }}</span>
+        <span class="hour__prob">{{ t.prob }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+
+  <section class="details" aria-label="Podrobnosti">
+    <div><i class="ph ph-wind" aria-hidden="true"></i><span><b>{{ view.wind }}</b><span class="muted">vítr</span></span></div>
+    <div><i class="ph ph-thermometer-simple" aria-hidden="true"></i><span><b>{{ view.feels_like }}</b><span class="muted">pocitově</span></span></div>
+    <div><i class="ph ph-sun-horizon" aria-hidden="true"></i><span><b>{{ view.sunrise }}</b><span class="muted">východ</span></span></div>
+    <div><i class="ph ph-moon" aria-hidden="true"></i><span><b>{{ view.sunset }}</b><span class="muted">západ</span></span></div>
+  </section>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

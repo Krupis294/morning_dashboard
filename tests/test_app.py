@@ -1,0 +1,110 @@
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import create_app
+from app.models import Settings
+from app.openmeteo import OpenMeteoError
+from app.settings_store import load_settings, save_settings
+from tests.factories import PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, VALID, raw_forecast
+
+
+def clock() -> datetime:
+    return datetime(2026, 11, 26, 6, 45, tzinfo=ZoneInfo("Europe/Prague"))
+
+
+class FakeClient:
+    def __init__(self, fail: bool = False):
+        self.fail = fail
+        self.searches = 0
+
+    def forecast(self, location):
+        if self.fail:
+            raise OpenMeteoError("down")
+        return raw_forecast(probs=RAIN_PROBS, precip=RAIN_PRECIP, codes=RAIN_CODES)
+
+    def search(self, query):
+        self.searches += 1
+        if self.fail:
+            raise OpenMeteoError("down")
+        return [PRAHA]
+
+
+def _make(tmp_path, fail=False, with_city=False):
+    if with_city:
+        save_settings(tmp_path / "settings.json", Settings(location=PRAHA))
+    return TestClient(create_app(tmp_path, FakeClient(fail), clock))
+
+
+@pytest.fixture
+def client(tmp_path):
+    return _make(tmp_path)
+
+
+@pytest.fixture
+def client_with_praha(tmp_path):
+    return _make(tmp_path, with_city=True)
+
+
+@pytest.fixture
+def client_with_praha_failing(tmp_path):
+    return _make(tmp_path, fail=True, with_city=True)
+
+
+def test_empty_state_without_city(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "Nejdřív nastav město." in r.text and 'href="/nastaveni"' in r.text
+
+
+def test_dashboard_shows_verdict(client_with_praha):
+    r = client_with_praha.get("/")
+    assert "Vezmi si deštník." in r.text and "Praha" in r.text and "čtvrtek 26. listopadu" in r.text
+    assert "Od <b>14:00</b> prší" in r.text
+
+
+def test_dashboard_survives_api_outage_without_cache(client_with_praha_failing):
+    r = client_with_praha_failing.get("/")
+    assert r.status_code == 200 and "Nemám předpověď." in r.text
+
+
+def test_settings_form_prefilled(client_with_praha):
+    r = client_with_praha.get("/nastaveni")
+    assert 'value="17:00"' in r.text and 'value="Praha"' in r.text
+
+
+def test_settings_post_saves_and_redirects(client, tmp_path):
+    r = client.post("/nastaveni", data={**VALID, "mm_threshold": "0,4"}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert load_settings(tmp_path / "settings.json").mm_threshold == 0.4
+
+
+def test_settings_post_shows_errors(client):
+    r = client.post("/nastaveni", data={**VALID, "watch_until": "99:99"})
+    assert r.status_code == 400 and "Zadej čas ve tvaru HH:MM." in r.text
+
+
+def test_city_search(tmp_path):
+    fake = FakeClient()
+    c = TestClient(create_app(tmp_path, fake, clock))
+    assert c.get("/api/mesta?q=P").json() == []
+    assert fake.searches == 0
+    assert c.get("/api/mesta?q=Prah").json()[0]["name"] == "Praha"
+
+
+def test_city_search_outage(tmp_path):
+    c = TestClient(create_app(tmp_path, FakeClient(fail=True), clock))
+    r = c.get("/api/mesta?q=Prah")
+    assert r.status_code == 503 and r.json() == {"error": "Hledání teď nefunguje."}
+
+
+def test_no_dashes_in_pages(client_with_praha):
+    for path in ("/", "/nastaveni"):
+        text = client_with_praha.get(path).text
+        assert "—" not in text and "–" not in text
+
+
+def test_static_css_is_served(client):
+    assert client.get("/static/css/app.css").status_code == 200

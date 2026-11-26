@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Nastavení{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block content %}
+<header class="top top--settings">
+  <a class="icon-btn" href="/" aria-label="Zpět"><i class="ph ph-arrow-left" aria-hidden="true"></i></a>
+  <h1 class="settings-title">Nastavení</h1>
+</header>
+
+<form class="settings" method="post" action="/nastaveni" novalidate>
+  <div class="field field--city">
+    <label for="city">Město</label>
+    <div class="input{% if errors.city %} input--error{% endif %}">
+      <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+      <input id="city" type="text" autocomplete="off" spellcheck="false"
+             value="{{ values.city_name }}" placeholder="Začni psát název"
+             role="combobox" aria-expanded="false" aria-controls="city-results" aria-autocomplete="list">
+    </div>
+    <ul id="city-results" class="results" role="listbox" hidden></ul>
+    <p id="city-status" class="help" hidden></p>
+    {% for f in city_fields %}<input type="hidden" name="{{ f }}" value="{{ values[f] }}">{% endfor %}
+    {% if errors.city %}<p class="error">{{ errors.city }}</p>{% endif %}
+  </div>
+
+  <div class="field">
+    <label for="watch_until">Hlídat do</label>
+    <div class="input{% if errors.watch_until %} input--error{% endif %}">
+      <i class="ph ph-clock" aria-hidden="true"></i>
+      <input id="watch_until" name="watch_until" type="time" value="{{ values.watch_until }}">
+    </div>
+    <p class="help">Obvykle čas, kdy jdeš z práce domů.</p>
+    {% if errors.watch_until %}<p class="error">{{ errors.watch_until }}</p>{% endif %}
+  </div>
+
+  <div class="field">
+    <label for="prob_threshold">Deštník od šance na srážky</label>
+    <div class="range">
+      <input id="prob_threshold" name="prob_threshold" type="range" min="0" max="100" step="5" value="{{ values.prob_threshold }}">
+      <output for="prob_threshold" id="prob_value">{{ values.prob_threshold }} %</output>
+    </div>
+    {% if errors.prob_threshold %}<p class="error">{{ errors.prob_threshold }}</p>{% endif %}
+  </div>
+
+  <div class="field">
+    <label for="mm_threshold">Deštník od množství srážek</label>
+    <div class="input{% if errors.mm_threshold %} input--error{% endif %}">
+      <input id="mm_threshold" name="mm_threshold" type="text" inputmode="decimal" value="{{ values.mm_threshold }}">
+      <span class="unit">mm za hodinu</span>
+    </div>
+    <p class="help">Stačí jedna hodina nad kteroukoli z obou hranic.</p>
+    {% if errors.mm_threshold %}<p class="error">{{ errors.mm_threshold }}</p>{% endif %}
+  </div>
+
+  <button class="btn" type="submit">Uložit</button>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/js/settings.js" defer></script>{% endblock %}

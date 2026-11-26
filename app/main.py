@@ -1,0 +1,98 @@
+"""FastAPI app: dashboard, settings page and city search."""
+
+import os
+from collections.abc import Callable
+from dataclasses import asdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+
+from app.forecast_cache import get_forecast
+from app.models import Settings
+from app.openmeteo import OpenMeteoClient, OpenMeteoError
+from app.settings_store import load_settings, parse_settings_form, save_settings
+from app.view import build_dashboard_view
+
+BASE_DIR = Path(__file__).parent
+SEARCH_ERROR = "Hledání teď nefunguje."
+_CITY_FIELDS = ("city_name", "city_admin1", "city_country", "city_latitude", "city_longitude", "city_timezone")
+
+
+def _form_values(settings: Settings) -> dict[str, str]:
+    loc = settings.location
+    values = dict.fromkeys(_CITY_FIELDS, "")
+    if loc:
+        values.update(
+            city_name=loc.name,
+            city_admin1=loc.admin1 or "",
+            city_country=loc.country or "",
+            city_latitude=str(loc.latitude),
+            city_longitude=str(loc.longitude),
+            city_timezone=loc.timezone,
+        )
+    values["watch_until"] = f"{settings.watch_until.hour:02d}:{settings.watch_until.minute:02d}"
+    values["prob_threshold"] = str(settings.prob_threshold)
+    values["mm_threshold"] = f"{settings.mm_threshold:g}".replace(".", ",")
+    return values
+
+
+def create_app(data_dir: Path, client: OpenMeteoClient, clock: Callable[[], datetime]) -> FastAPI:
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+    templates = Jinja2Templates(directory=BASE_DIR / "templates")
+    settings_path = data_dir / "settings.json"
+    cache_path = data_dir / "forecast.json"
+
+    def render_settings(request: Request, values: dict, errors: dict, status: int = 200):
+        return templates.TemplateResponse(
+            request, "settings.html", {"values": values, "errors": errors, "city_fields": _CITY_FIELDS},
+            status_code=status,
+        )
+
+    @app.get("/", response_class=HTMLResponse)
+    def dashboard(request: Request):
+        settings = load_settings(settings_path)
+        view = None
+        if settings.location is not None:
+            now = clock()
+            result = get_forecast(settings.location, cache_path, client.forecast, now)
+            view = build_dashboard_view(settings, result, now)
+        return templates.TemplateResponse(request, "dashboard.html", {"view": view})
+
+    @app.get("/nastaveni", response_class=HTMLResponse)
+    def settings_page(request: Request):
+        return render_settings(request, _form_values(load_settings(settings_path)), {})
+
+    @app.post("/nastaveni", response_class=HTMLResponse)
+    async def settings_save(request: Request):
+        form = {k: v for k, v in (await request.form()).items() if isinstance(v, str)}
+        settings, errors = parse_settings_form(form)
+        if errors:
+            values = {**dict.fromkeys(_CITY_FIELDS, ""), **form}
+            return render_settings(request, values, errors, status=400)
+        save_settings(settings_path, settings)
+        return RedirectResponse("/", status_code=303)
+
+    @app.get("/api/mesta")
+    def city_search(q: str = ""):
+        query = q.strip()
+        if len(query) < 2:
+            return []
+        try:
+            return [asdict(loc) for loc in client.search(query)]
+        except OpenMeteoError:
+            return JSONResponse({"error": SEARCH_ERROR}, status_code=503)
+
+    return app
+
+
+def create_default_app() -> FastAPI:
+    """Entry point for `uvicorn app.main:create_default_app --factory`."""
+    data_dir = Path(os.environ.get("POCASI_DATA_DIR", "data"))
+    client = OpenMeteoClient(httpx.Client(headers={"User-Agent": "ranni-pocasi"}))
+    return create_app(data_dir, client, lambda: datetime.now(timezone.utc))
