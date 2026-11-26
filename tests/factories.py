@@ -58,3 +58,8 @@ def raw_forecast(
             "sunset": [f"{d.isoformat()}T16:04" for d in days],
         },
     }
+
+# A valid settings form submission for PRAHA with default thresholds.
+VALID = {"city_name": "Praha", "city_admin1": "Hlavní město Praha", "city_country": "Česko",
+         "city_latitude": "50.088", "city_longitude": "14.4208", "city_timezone": "Europe/Prague",
+         "watch_until": "17:00", "prob_threshold": "50", "mm_threshold": "0.3"}
