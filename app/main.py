@@ -18,7 +18,8 @@ from app.dpo import DpoClient
 from app.forecast_cache import get_forecast
 from app.models import Settings
 from app.openmeteo import OpenMeteoClient, OpenMeteoError
-from app.settings_store import load_settings, parse_settings_form, save_settings
+from app.settings_store import (load_settings, parse_settings_form, save_settings, stops_form_values,
+                                stops_to_values)
 from app.view import build_dashboard_view
 
 BASE_DIR = Path(__file__).parent
@@ -66,17 +67,21 @@ def create_app(
     settings_path = data_dir / "settings.json"
     cache_path = data_dir / "forecast.json"
 
-    def render_settings(request: Request, values: dict, errors: dict, status: int = 200):
+    def render_settings(request: Request, values: dict, errors: dict, stops: list[dict], status: int = 200):
         # Hour and minute selects instead of <input type="time">, whose AM/PM display
         # depends on the device language and cannot be forced to 24 h.
         hour, minute = _to_int(values.get("watch_hour")), _to_int(values.get("watch_minute"))
         minutes = set(MINUTE_STEPS)
         if minute is not None and 0 <= minute < 60:
             minutes.add(minute)  # keep an unusual saved minute selectable
+        stop_names = {}
+        if departures is not None:
+            stop_names = {st["code"]: name for st in stops if (name := departures.known_name(st["code"].strip()))}
         return templates.TemplateResponse(
             request, "settings.html",
             {"values": values, "errors": errors, "city_fields": _CITY_FIELDS,
-             "hour_selected": hour, "minute_selected": minute, "minutes": sorted(minutes)},
+             "hour_selected": hour, "minute_selected": minute, "minutes": sorted(minutes),
+             "stops": stops, "stop_names": stop_names},
             status_code=status,
         )
 
@@ -106,7 +111,8 @@ def create_app(
 
     @app.get("/nastaveni", response_class=HTMLResponse)
     def settings_page(request: Request):
-        return render_settings(request, _form_values(load_settings(settings_path)), {})
+        settings = load_settings(settings_path)
+        return render_settings(request, _form_values(settings), {}, stops_to_values(settings.stops))
 
     @app.post("/nastaveni", response_class=HTMLResponse)
     async def settings_save(request: Request):
@@ -114,7 +120,7 @@ def create_app(
         settings, errors = parse_settings_form(form)
         if errors:
             values = {**dict.fromkeys(_CITY_FIELDS, ""), **form}
-            return render_settings(request, values, errors, status=400)
+            return render_settings(request, values, errors, stops_form_values(form), status=400)
         save_settings(settings_path, settings)
         return RedirectResponse("/", status_code=303)
 

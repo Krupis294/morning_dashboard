@@ -63,6 +63,58 @@
     {% if errors.mm_threshold %}<p class="error">{{ errors.mm_threshold }}</p>{% endif %}
   </div>
 
+  {% macro direction_row(si, d, errors) %}
+  {% set prefix = "stop-" ~ si ~ "-dir-" ~ d.key %}
+  <div class="dir-row" data-dir="{{ d.key }}">
+    <div class="dir-row__fields">
+      <input class="input input--plain{% if errors[prefix ~ '-platforms'] %} input--error{% endif %}" name="{{ prefix }}-platforms"
+             value="{{ d.platforms }}" inputmode="text" placeholder="1" aria-label="Nástupiště">
+      <input class="input input--plain{% if errors[prefix ~ '-name'] %} input--error{% endif %}" name="{{ prefix }}-name"
+             value="{{ d.name }}" placeholder="Název směru" aria-label="Název směru">
+      <button type="button" class="icon-btn icon-btn--small" data-remove="dir" aria-label="Odebrat směr"><i class="ph ph-x" aria-hidden="true"></i></button>
+    </div>
+    {% if errors[prefix ~ '-platforms'] %}<p class="error">{{ errors[prefix ~ '-platforms'] }}</p>{% endif %}
+    {% if errors[prefix ~ '-name'] %}<p class="error">{{ errors[prefix ~ '-name'] }}</p>{% endif %}
+  </div>
+  {% endmacro %}
+
+  {% macro stop_card(st, errors, name) %}
+  {% set prefix = "stop-" ~ st.key %}
+  <div class="stop-card" data-stop="{{ st.key }}">
+    <div class="stop-card__head">
+      <div>{{ name or "Nová zastávka" }}{% if st.code %}<small>kód {{ st.code }}</small>{% endif %}</div>
+      <button type="button" class="icon-btn icon-btn--small" data-remove="stop" aria-label="Odebrat zastávku"><i class="ph ph-trash" aria-hidden="true"></i></button>
+    </div>
+    <div class="field">
+      <label for="{{ prefix }}-code">Kód zastávky</label>
+      <input id="{{ prefix }}-code" class="input input--plain{% if errors[prefix ~ '-code'] %} input--error{% endif %}"
+             name="{{ prefix }}-code" value="{{ st.code }}" placeholder="Z50146" autocapitalize="characters" spellcheck="false">
+      {% if errors[prefix ~ '-code'] %}<p class="error">{{ errors[prefix ~ '-code'] }}</p>{% endif %}
+    </div>
+    <div class="field">
+      <span class="field__label">Směry</span>
+      <div class="dir-rows">
+        {% for d in st.directions %}{{ direction_row(st.key, d, errors) }}{% endfor %}
+      </div>
+      <p class="help">Vlevo číslo nástupiště (víc čísel odděl čárkou), vpravo název směru.</p>
+      {% if errors[prefix ~ '-dirs'] %}<p class="error">{{ errors[prefix ~ '-dirs'] }}</p>{% endif %}
+    </div>
+    <button type="button" class="link-btn" data-add="dir"><i class="ph ph-plus" aria-hidden="true"></i>Přidat směr</button>
+  </div>
+  {% endmacro %}
+
+  <section class="field stops-editor" aria-labelledby="stops-title">
+    <h2 id="stops-title" class="field__label">Odjezdy</h2>
+    <p class="help">Kód zastávky najdeš na dashboard.dpo.cz.</p>
+    <div class="stop-cards">
+      {% for st in stops %}{{ stop_card(st, errors, stop_names.get(st.code)) }}{% endfor %}
+    </div>
+    <button type="button" class="link-btn link-btn--box" data-add="stop"><i class="ph ph-plus" aria-hidden="true"></i>Přidat zastávku</button>
+  </section>
+
+  <template id="tpl-stop">{{ stop_card({"key": "__S__", "code": "", "directions": [{"key": "0", "platforms": "", "name": ""}]}, {}, none) }}</template>
+  <template id="tpl-dir">{{ direction_row("__S__", {"key": "__D__", "platforms": "", "name": ""}, {}) }}</template>
+
   <button class="btn" type="submit">Uložit</button>
 </form>
 {% endblock %}

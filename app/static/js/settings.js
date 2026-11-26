@@ -118,3 +118,43 @@
   const output = document.getElementById("prob_value");
   range.addEventListener("input", () => { output.textContent = `${range.value} %`; });
 })();
+
+// Departures editor: add and remove stop cards and direction rows.
+// Indices only need to be unique; the server sorts them and ignores gaps.
+(() => {
+  const editor = document.querySelector(".stops-editor");
+  if (!editor) return;
+  const cards = editor.querySelector(".stop-cards");
+
+  function fromTemplate(id, stopKey, dirKey) {
+    const html = document.getElementById(id).innerHTML
+      .replaceAll("__S__", String(stopKey))
+      .replaceAll("__D__", String(dirKey));
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html.trim();
+    return tpl.content.firstElementChild;
+  }
+
+  const nextKey = (elements, attr) =>
+    Math.max(-1, ...[...elements].map((el) => Number(el.dataset[attr]) || 0)) + 1;
+
+  editor.addEventListener("click", (e) => {
+    const button = e.target.closest("button[data-add], button[data-remove]");
+    if (!button) return;
+    if (button.dataset.add === "stop") {
+      const card = fromTemplate("tpl-stop", nextKey(cards.children, "stop"), 0);
+      cards.append(card);
+      card.querySelector("input").focus();
+    } else if (button.dataset.add === "dir") {
+      const card = button.closest(".stop-card");
+      const rows = card.querySelector(".dir-rows");
+      const row = fromTemplate("tpl-dir", card.dataset.stop, nextKey(rows.children, "dir"));
+      rows.append(row);
+      row.querySelector("input").focus();
+    } else if (button.dataset.remove === "stop") {
+      button.closest(".stop-card").remove();
+    } else if (button.dataset.remove === "dir") {
+      button.closest(".dir-row").remove();
+    }
+  });
+})();

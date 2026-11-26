@@ -34,6 +34,7 @@ class DepartureService:
         self._ttl = ttl
         self._timeout = timeout
         self._cache: dict[str, tuple[datetime, StopBoard]] = {}
+        self._names: dict[str, str] = {}
         self._lock = threading.Lock()
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="dpo")
 
@@ -41,7 +42,13 @@ class DepartureService:
         board = self._fetch(code, now)
         with self._lock:
             self._cache[code] = (now, board)
+            self._names[code] = board.name
         return board
+
+    def known_name(self, code: str) -> str | None:
+        """Stop name from the last successful fetch, for the settings page."""
+        with self._lock:
+            return self._names.get(code)
 
     def boards(self, codes: Sequence[str], now: datetime) -> dict[str, StopBoard | None]:
         result: dict[str, StopBoard | None] = {}

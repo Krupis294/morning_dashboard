@@ -10,7 +10,7 @@ from app.main import create_app
 from app.models import Settings
 from app.openmeteo import OpenMeteoError
 from app.settings_store import load_settings, save_settings
-from tests.factories import PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, TREB, VALID, raw_forecast
+from tests.factories import PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, STOP_FORM, TREB, VALID, raw_forecast
 
 
 def clock() -> datetime:
@@ -130,10 +130,15 @@ class FakeDepartures:
 
     def __init__(self, fail: bool = False, empty: bool = False):
         self.fail, self.empty = fail, empty
+        self.names: dict[str, str] = {}
+
+    def known_name(self, code):
+        return self.names.get(code)
 
     def boards(self, codes, now):
         if self.fail:
             return {code: None for code in codes}
+        self.names.update(dict.fromkeys(codes, "Třebovická"))
         trips = () if self.empty else (
             Trip("8", "Poruba,vozovna", "1", now + timedelta(seconds=300), now + timedelta(seconds=300)),
             Trip("4", "Hranečník", "2", now + timedelta(seconds=420), now + timedelta(seconds=540)),
@@ -180,3 +185,25 @@ def test_departures_shown_when_weather_down(tmp_path):
 def test_empty_direction(tmp_path):
     text = _make_with_stops(tmp_path, FakeDepartures(empty=True)).get("/").text
     assert "Teď nic nejede." in text and "tram--idle" in text
+
+
+def test_settings_shows_stop_cards(tmp_path):
+    text = _make_with_stops(tmp_path, FakeDepartures()).get("/nastaveni").text
+    assert 'name="stop-0-code" value="Z50146"' in text and 'value="Centrum"' in text
+    assert 'name="stop-0-dir-1-name"' in text and "<template" in text
+
+
+def test_settings_stop_card_shows_known_name(tmp_path):
+    c = _make_with_stops(tmp_path, FakeDepartures())
+    c.get("/")  # departures fetched once, so the stop name is known
+    assert "Třebovická" in c.get("/nastaveni").text
+
+
+def test_settings_post_saves_stops(client, tmp_path):
+    r = client.post("/nastaveni", data={**VALID, **STOP_FORM}, follow_redirects=False)
+    assert r.status_code == 303 and load_settings(tmp_path / "settings.json").stops == (TREB,)
+
+
+def test_settings_stop_error_keeps_input(client):
+    r = client.post("/nastaveni", data={**VALID, **STOP_FORM, "stop-0-code": "Z 1"})
+    assert r.status_code == 400 and "Zadej kód zastávky, třeba Z50146." in r.text and 'value="Z 1"' in r.text
