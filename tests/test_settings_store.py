@@ -45,3 +45,10 @@ def test_threshold_ranges():
     assert e["prob_threshold"] == "Zadej číslo od 0 do 100."
     _, e = parse_settings_form({**VALID, "mm_threshold": "0"})
     assert e["mm_threshold"] == "Zadej číslo od 0,1 do 10."
+
+
+def test_unknown_timezone_in_file_gives_defaults(tmp_path):
+    path = tmp_path / "s.json"
+    save_settings(path, Settings(location=PRAHA))
+    path.write_text(path.read_text().replace("Europe/Prague", "Mars/Base"))
+    assert load_settings(path) == Settings()

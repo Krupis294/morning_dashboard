@@ -1,3 +1,5 @@
+import json
+import logging
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -76,3 +78,18 @@ def test_corrupted_cache_file_is_ignored(cache):
     ok = Fetch()
     r = get_forecast(PRAHA, cache, ok, NOW)
     assert ok.calls == 1 and r.forecast is not None and r.last_fetch_failed is False
+
+
+def test_naive_fetched_at_is_ignored(cache):
+    get_forecast(PRAHA, cache, Fetch(), NOW)
+    data = json.loads(cache.read_text())
+    data["fetched_at"] = "2026-11-26T05:45:00"
+    cache.write_text(json.dumps(data))
+    r = get_forecast(PRAHA, cache, Fetch(fail=True), NOW)
+    assert r.forecast is None and r.last_fetch_failed is True
+
+
+def test_fetch_failure_is_logged(cache, caplog):
+    with caplog.at_level(logging.WARNING, logger="app.forecast_cache"):
+        get_forecast(PRAHA, cache, Fetch(fail=True), NOW)
+    assert "down" in caplog.text

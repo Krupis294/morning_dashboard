@@ -1,5 +1,6 @@
 """FastAPI app: dashboard, settings page and city search."""
 
+import logging
 import os
 from collections.abc import Callable
 from dataclasses import asdict
@@ -19,6 +20,7 @@ from app.settings_store import load_settings, parse_settings_form, save_settings
 from app.view import build_dashboard_view
 
 BASE_DIR = Path(__file__).parent
+log = logging.getLogger(__name__)
 SEARCH_ERROR = "Hledání teď nefunguje."
 _CITY_FIELDS = ("city_name", "city_admin1", "city_country", "city_latitude", "city_longitude", "city_timezone")
 
@@ -85,7 +87,8 @@ def create_app(data_dir: Path, client: OpenMeteoClient, clock: Callable[[], date
             return []
         try:
             return [asdict(loc) for loc in client.search(query)]
-        except OpenMeteoError:
+        except OpenMeteoError as exc:
+            log.warning("City search for %r failed: %s", query, exc)
             return JSONResponse({"error": SEARCH_ERROR}, status_code=503)
 
     return app

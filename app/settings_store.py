@@ -30,13 +30,16 @@ def load_settings(path: Path) -> Settings:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
         loc = data["location"]
+        location = Location(**loc) if loc else None
+        if location:
+            ZoneInfo(location.timezone)  # a hand-edited, unknown zone must not break the page
         return Settings(
-            location=Location(**loc) if loc else None,
+            location=location,
             watch_until=_parse_time(data["watch_until"]),
             prob_threshold=int(data["prob_threshold"]),
             mm_threshold=float(data["mm_threshold"]),
         )
-    except (OSError, ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError, ZoneInfoNotFoundError):
         return Settings()
 
 

@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -94,10 +95,12 @@ def test_city_search(tmp_path):
     assert c.get("/api/mesta?q=Prah").json()[0]["name"] == "Praha"
 
 
-def test_city_search_outage(tmp_path):
+def test_city_search_outage(tmp_path, caplog):
     c = TestClient(create_app(tmp_path, FakeClient(fail=True), clock))
-    r = c.get("/api/mesta?q=Prah")
+    with caplog.at_level(logging.WARNING, logger="app.main"):
+        r = c.get("/api/mesta?q=Prah")
     assert r.status_code == 503 and r.json() == {"error": "Hledání teď nefunguje."}
+    assert "down" in caplog.text
 
 
 def test_no_dashes_in_pages(client_with_praha):

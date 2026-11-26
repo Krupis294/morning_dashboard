@@ -1,6 +1,7 @@
 """Keep the last successful forecast on disk so the page still works when Open-Meteo is down."""
 
 import json
+import logging
 import os
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -11,6 +12,8 @@ from app.models import Forecast, Location
 from app.openmeteo import OpenMeteoError, parse_forecast
 
 MAX_AGE = timedelta(minutes=15)
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -38,10 +41,13 @@ def _read(path: Path, location: Location) -> _Entry | None:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not _same_place(data, location):
             return None
+        fetched_at = datetime.fromisoformat(data["fetched_at"])
+        if fetched_at.tzinfo is None:
+            return None
         return _Entry(
             forecast=parse_forecast(data["raw"]),
             raw=data["raw"],
-            fetched_at=datetime.fromisoformat(data["fetched_at"]),
+            fetched_at=fetched_at,
             last_fetch_failed=bool(data["last_fetch_failed"]),
         )
     except (OSError, ValueError, KeyError, TypeError, OpenMeteoError):
@@ -75,7 +81,8 @@ def get_forecast(
     try:
         raw = fetch(location)
         forecast = parse_forecast(raw)
-    except OpenMeteoError:
+    except OpenMeteoError as exc:
+        log.warning("Forecast fetch for %s failed: %s", location.name, exc)
         if cached is None:
             return ForecastResult(None, None, True)
         try:
