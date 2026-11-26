@@ -73,3 +73,20 @@ VALID = {"city_name": "Praha", "city_admin1": "Hlavní město Praha", "city_coun
 TREB = Stop("Z50146", (Direction("Poruba", ("1",)), Direction("Centrum", ("2",))))
 STOP_FORM = {"stop-0-code": "Z50146", "stop-0-dir-0-platforms": "1", "stop-0-dir-0-name": "Poruba",
              "stop-0-dir-1-platforms": "2", "stop-0-dir-1-name": "Centrum"}
+
+# DPO departures API (dashboard.dpo.cz). NOW_TS is 2026-11-26 21:28:55 in Prague.
+NOW_TS = 1795726135
+
+
+def trip(line: str, headsign: str, platform: str, in_s: int, delay_s: int = 0, ms: bool = False) -> dict:
+    realtime = NOW_TS + in_s
+    scheduled = realtime - delay_s
+    k = 1000 if ms else 1
+    return {"shortName": line, "headsign": headsign, "platform": platform, "mode": "TRAM",
+            "scheduledDeparture": scheduled * k, "realtimeDeparture": realtime * k,
+            "departureDelay": None, "serviceDay": 1795647600}
+
+
+def raw_stop(trips: list[dict], name: str = "Třebovická", status: str = "ok") -> dict:
+    return {"status": status, "err_msg": "", "err_code": 0,
+            "data": {"stop": {"name": name, "id": "Z50146", "trips": trips}}}
