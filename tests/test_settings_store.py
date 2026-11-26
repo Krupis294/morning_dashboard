@@ -120,3 +120,19 @@ def test_broken_stops_keep_other_settings(tmp_path):
         data["stops"] = broken
         path.write_text(json.dumps(data))
         assert load_settings(path) == Settings(location=PRAHA, prob_threshold=40)
+
+
+def test_show_news_checkbox():
+    assert parse_settings_form(VALID)[0].show_news is True
+    form = {k: v for k, v in VALID.items() if k != "show_news"}
+    assert parse_settings_form(form)[0].show_news is False
+
+
+def test_show_news_roundtrip_and_old_file(tmp_path):
+    path = tmp_path / "s.json"
+    save_settings(path, Settings(location=PRAHA, show_news=False))
+    assert load_settings(path).show_news is False
+    data = json.loads(path.read_text())
+    del data["show_news"]
+    path.write_text(json.dumps(data))
+    assert load_settings(path).show_news is True

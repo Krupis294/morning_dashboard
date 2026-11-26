@@ -11,7 +11,8 @@ from app.main import create_app
 from app.models import Settings
 from app.openmeteo import OpenMeteoError
 from app.settings_store import load_settings, save_settings
-from tests.factories import PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, STOP_FORM, TREB, VALID, raw_forecast
+from tests.factories import (PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, STOP_FORM, TREB, VALID, raw_forecast, rss,
+                             rss_item)
 
 
 def clock() -> datetime:
@@ -244,3 +245,47 @@ def test_favicons_are_served(client):
     assert 'rel="icon" href="/static/favicon.svg"' in page and 'rel="apple-touch-icon"' in page
     for path in ("/static/favicon.svg", "/static/favicon-32.png", "/static/apple-touch-icon.png", "/favicon.ico"):
         assert client.get(path).status_code == 200, path
+
+
+
+def _make_with_news(tmp_path, show_news=True, fetch=None):
+    calls = []
+
+    def news_fetch():
+        calls.append(1)
+        if fetch:
+            return fetch()
+        return rss([rss_item(pub="Thu, 26 Nov 2026 05:00:00 +0000")])
+
+    save_settings(tmp_path / "settings.json", Settings(location=PRAHA, show_news=show_news))
+    return TestClient(create_app(tmp_path, FakeClient(), clock, None, news_fetch)), calls
+
+
+def test_dashboard_shows_news(tmp_path):
+    c, _ = _make_with_news(tmp_path)
+    text = c.get("/").text
+    assert 'id="news"' in text and "Novinky" in text and "North Korea-Linked PolinRider" in text
+    assert 'href="https://thehackernews.com/2026/11/north-korea-linked-polinrider-poisons.html"' in text
+    assert 'target="_blank" rel="noopener noreferrer"' in text
+    assert '/w240-h136-c/gitcat.jpg"' in text and 'loading="lazy"' in text and "před 45 min" in text
+
+
+def test_news_hidden_when_switched_off(tmp_path):
+    c, calls = _make_with_news(tmp_path, show_news=False)
+    assert 'id="news"' not in c.get("/").text and calls == []
+
+
+def test_news_hidden_when_feed_down_without_cache(tmp_path):
+    from app.news import NewsError
+
+    def down():
+        raise NewsError("down")
+
+    c, _ = _make_with_news(tmp_path, fetch=down)
+    r = c.get("/")
+    assert r.status_code == 200 and 'id="news"' not in r.text and "Vezmi si deštník." in r.text
+
+
+def test_settings_has_news_checkbox(tmp_path):
+    c, _ = _make_with_news(tmp_path)
+    assert 'name="show_news"' in c.get("/nastaveni").text and "checked" in c.get("/nastaveni").text

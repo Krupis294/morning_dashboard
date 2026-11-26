@@ -348,3 +348,38 @@ button.icon-btn { border: 0; background: transparent; cursor: pointer; font: inh
   padding: 12px; border: 1.5px dashed var(--line); border-radius: var(--radius-tile);
 }
 .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---------- news ---------- */
+.news { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
+.news__head { margin-bottom: 0; }
+.news__source { color: var(--text-3); font-weight: 500; text-decoration: none; }
+.news__source:hover { color: var(--accent); }
+.news-list { list-style: none; background: var(--surface); border-radius: var(--radius-block); padding: 2px 14px; }
+.news-list li + li { border-top: 1px solid var(--line); }
+.article {
+  display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; align-items: start;
+  padding: 12px 0; color: inherit; text-decoration: none;
+}
+.article:active { transform: scale(0.99); }
+.article:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-tag); }
+.article__img {
+  width: 88px; height: auto; aspect-ratio: 120 / 68; object-fit: cover;
+  border-radius: var(--radius-tag); background: var(--bg);
+}
+.article__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.article__title { font-weight: 600; font-size: 0.95rem; line-height: 1.3; }
+.article__title i { margin-left: 4px; font-size: 0.85rem; color: var(--text-3); vertical-align: -1px; }
+.article:hover .article__title { color: var(--accent); }
+.article__when { color: var(--text-3); font-size: 0.78rem; }
+.article__summary {
+  color: var(--text-2); font-size: 0.85rem; line-height: 1.4;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.check { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; cursor: pointer; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+@media (min-width: 1024px) {
+  .news { border-top: 1px solid var(--line); padding-top: 12px; }
+  .article { grid-template-columns: 120px minmax(0, 1fr); gap: 16px; }
+  .article__img { width: 120px; }
+}

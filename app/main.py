@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from app.departures import DepartureService, DeparturesView, build_departures_view
 from app.dpo import DpoClient
 from app.forecast_cache import get_forecast
+from app.news import NewsClient, build_news_view, get_news
 from app.models import Settings
 from app.openmeteo import OpenMeteoClient, OpenMeteoError
 from app.settings_store import (load_settings, parse_settings_form, save_settings, stops_form_values,
@@ -53,6 +54,7 @@ def _form_values(settings: Settings) -> dict[str, str]:
     values["watch_minute"] = str(settings.watch_until.minute)
     values["prob_threshold"] = str(settings.prob_threshold)
     values["mm_threshold"] = f"{settings.mm_threshold:g}".replace(".", ",")
+    values["show_news"] = "on" if settings.show_news else ""
     return values
 
 
@@ -61,12 +63,14 @@ def create_app(
     client: OpenMeteoClient,
     clock: Callable[[], datetime],
     departures: DepartureService | None = None,
+    news_fetch: Callable[[], bytes] | None = None,
 ) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
     settings_path = data_dir / "settings.json"
     cache_path = data_dir / "forecast.json"
+    news_path = data_dir / "news.json"
     background = ThreadPoolExecutor(max_workers=4, thread_name_prefix="page")
 
     def render_settings(request: Request, values: dict, errors: dict, stops: list[dict], status: int = 200):
@@ -97,14 +101,19 @@ def create_app(
     def dashboard(request: Request):
         settings = load_settings(settings_path)
         view = deps = None
+        news = ()
         if settings.location is not None:
             now = clock()
             # Departures run alongside the weather so a slow source does not add up.
             pending = background.submit(departures_view, settings, now)
+            pending_news = None
+            if settings.show_news and news_fetch is not None:
+                pending_news = background.submit(get_news, news_path, news_fetch, now)
             result = get_forecast(settings.location, cache_path, client.forecast, now)
             view = build_dashboard_view(settings, result, now)
             deps = pending.result()
-        return templates.TemplateResponse(request, "dashboard.html", {"view": view, "departures": deps})
+            news = build_news_view(pending_news.result(), now) if pending_news else ()
+        return templates.TemplateResponse(request, "dashboard.html", {"view": view, "departures": deps, "news": news})
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():
@@ -151,4 +160,5 @@ def create_default_app() -> FastAPI:
     data_dir = Path(os.environ.get("POCASI_DATA_DIR", "data"))
     http = httpx.Client(headers={"User-Agent": "ranni-pocasi"})
     departures = DepartureService(DpoClient(http).stop)
-    return create_app(data_dir, OpenMeteoClient(http), lambda: datetime.now(timezone.utc), departures)
+    news = NewsClient(http)
+    return create_app(data_dir, OpenMeteoClient(http), lambda: datetime.now(timezone.utc), departures, news.fetch)

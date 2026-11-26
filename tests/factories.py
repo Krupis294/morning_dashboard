@@ -68,7 +68,8 @@ def raw_forecast(
 # A valid settings form submission for PRAHA with default thresholds.
 VALID = {"city_name": "Praha", "city_admin1": "Hlavní město Praha", "city_country": "Česko",
          "city_latitude": "50.088", "city_longitude": "14.4208", "city_timezone": "Europe/Prague",
-         "watch_hour": "17", "watch_minute": "0", "prob_threshold": "50", "mm_threshold": "0.3"}
+         "watch_hour": "17", "watch_minute": "0", "prob_threshold": "50", "mm_threshold": "0.3",
+         "show_news": "on"}
 
 TREB = Stop("Z50146", (Direction("Poruba", ("1",)), Direction("Centrum", ("2",))))
 STOP_FORM = {"stop-0-code": "Z50146", "stop-0-dir-0-platforms": "1", "stop-0-dir-0-name": "Poruba",

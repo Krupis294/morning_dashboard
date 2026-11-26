@@ -61,6 +61,7 @@ def load_settings(path: Path) -> Settings:
             prob_threshold=int(data["prob_threshold"]),
             mm_threshold=float(data["mm_threshold"]),
             stops=_load_stops(data.get("stops")),
+            show_news=bool(data.get("show_news", True)),
         )
     except (OSError, ValueError, KeyError, TypeError, ZoneInfoNotFoundError):
         return Settings()
@@ -73,6 +74,7 @@ def save_settings(path: Path, settings: Settings) -> None:
         "watch_until": f"{settings.watch_until.hour:02d}:{settings.watch_until.minute:02d}",
         "prob_threshold": settings.prob_threshold,
         "mm_threshold": settings.mm_threshold,
+        "show_news": settings.show_news,
         "stops": [
             {"code": st.code, "directions": [{"name": d.name, "platforms": list(d.platforms)} for d in st.directions]}
             for st in settings.stops
@@ -188,4 +190,4 @@ def parse_settings_form(form: Mapping[str, str]) -> tuple[Settings | None, dict[
     if errors:
         return None, errors
     return Settings(location=location, watch_until=watch_until, prob_threshold=prob, mm_threshold=mm,
-                    stops=stops), {}
+                    stops=stops, show_news=form.get("show_news") == "on"), {}

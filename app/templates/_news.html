@@ -1,0 +1,19 @@
+<section id="news" class="news" aria-labelledby="news-head">
+  <h2 id="news-head" class="block-label news__head">Novinky
+    <a class="news__source" href="https://thehackernews.com/" target="_blank" rel="noopener noreferrer">thehackernews.com</a>
+  </h2>
+  <ol class="news-list">
+    {% for item in news %}
+    <li>
+      <a class="article" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+        {% if item.image %}<img class="article__img" src="{{ item.image }}" alt="" width="120" height="68" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+        <span class="article__body">
+          <span class="article__title">{{ item.title }}<i class="ph ph-arrow-up-right" aria-hidden="true"></i></span>
+          <span class="article__when">{{ item.when }}</span>
+          {% if item.summary %}<span class="article__summary">{{ item.summary }}</span>{% endif %}
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ol>
+</section>

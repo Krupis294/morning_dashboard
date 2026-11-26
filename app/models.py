@@ -33,6 +33,7 @@ class Settings:
     prob_threshold: int = 50
     mm_threshold: float = 0.3
     stops: tuple[Stop, ...] = ()
+    show_news: bool = True
 
 
 @dataclass(frozen=True)

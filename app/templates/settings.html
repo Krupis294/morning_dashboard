@@ -112,6 +112,14 @@
     <button type="button" class="link-btn link-btn--box" data-add="stop"><i class="ph ph-plus" aria-hidden="true"></i>Přidat zastávku</button>
   </section>
 
+  <section class="field" aria-labelledby="news-title">
+    <h2 id="news-title" class="field__label">Novinky</h2>
+    <label class="check">
+      <input type="checkbox" name="show_news"{% if values.show_news == "on" %} checked{% endif %}>
+      <span>Zobrazovat články z The Hacker News</span>
+    </label>
+  </section>
+
   <template id="tpl-stop">{{ stop_card({"key": "__S__", "code": "", "directions": [{"key": "0", "platforms": "", "name": ""}]}, {}, none) }}</template>
   <template id="tpl-dir">{{ direction_row("__S__", {"key": "__D__", "platforms": "", "name": ""}, {}) }}</template>
 
