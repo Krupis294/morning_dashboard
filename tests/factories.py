@@ -24,7 +24,13 @@ def raw_forecast(
     tz: str = "Europe/Prague",
     current_time: str = "06:45",
 ) -> dict:
-    """Build a forecast payload. Dict keys are hour offsets from midnight of `day` (0..47)."""
+    """Build a forecast payload.
+
+    Dict keys are the hour slot an amount belongs to, as offsets from midnight of `day`:
+    key 14 means 14:00-15:00. Open-Meteo reports precipitation, its probability, snowfall
+    and the weather code for the hour *before* each timestamp, so key 14 lands on the
+    15:00 timestamp. Temperatures are instant values at the timestamp.
+    """
     probs, precip, codes, snow = probs or {}, precip or {}, codes or {}, snow or {}
     times = []
     for i in range(HOURS):
@@ -45,10 +51,10 @@ def raw_forecast(
         "hourly": {
             "time": times,
             "temperature_2m": [3.0] * HOURS,
-            "precipitation_probability": [probs.get(i, 0) for i in range(HOURS)],
-            "precipitation": [precip.get(i, 0.0) for i in range(HOURS)],
-            "snowfall": [snow.get(i, 0.0) for i in range(HOURS)],
-            "weather_code": [codes.get(i, 3) for i in range(HOURS)],
+            "precipitation_probability": [probs.get(i - 1, 0) for i in range(HOURS)],
+            "precipitation": [precip.get(i - 1, 0.0) for i in range(HOURS)],
+            "snowfall": [snow.get(i - 1, 0.0) for i in range(HOURS)],
+            "weather_code": [codes.get(i - 1, 3) for i in range(HOURS)],
         },
         "daily": {
             "time": [d.isoformat() for d in days],

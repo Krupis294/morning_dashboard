@@ -112,15 +112,15 @@ def build_dashboard_view(settings: Settings, result: ForecastResult, now: dateti
     if day:
         max_min = f"{'zítra ' if verdict.is_tomorrow else ''}max {_deg(day.temp_max)}, min {_deg(day.temp_min)}"
 
-    end_hour = verdict.window_end.replace(minute=0)
+    end = verdict.window_end
     hours = tuple(
         HourTile(
             label=str(h.time.hour),
             icon=_icon(h.weather_code),
             temp=_deg(h.temperature),
             prob=f"{h.precip_probability} %",
-            state="wet" if h.time in verdict.triggering else "out" if h.time > verdict.window_end else "",
-            is_end=h.time == end_hour,
+            state="wet" if h.time in verdict.triggering else "out" if h.time >= end else "",
+            is_end=h.time < end <= h.time + timedelta(hours=1),
         )
         for h in forecast.hours
         if h.time.date() == verdict.day and h.time >= verdict.window_start

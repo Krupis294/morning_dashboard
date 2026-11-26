@@ -41,17 +41,22 @@ def parse_forecast(raw: dict) -> Forecast:
             wind_speed=_num(cur["wind_speed_10m"]),
         )
 
+        # Open-Meteo reports precipitation, its probability, snowfall and the weather code
+        # for the hour *before* each timestamp. Each HourForecast is the slot starting at
+        # its time, so it takes those values from the next timestamp. Temperature is an
+        # instant value and stays with its own timestamp.
         h = raw["hourly"]
+        times = h["time"]
         hours = tuple(
             HourForecast(
-                time=local(t),
+                time=local(times[i]),
                 temperature=_num(h["temperature_2m"][i]),
-                precip_probability=int(_num(h["precipitation_probability"][i])),
-                precipitation=_num(h["precipitation"][i]),
-                snowfall=_num(h["snowfall"][i]),
-                weather_code=int(_num(h["weather_code"][i])),
+                precip_probability=int(_num(h["precipitation_probability"][i + 1])),
+                precipitation=_num(h["precipitation"][i + 1]),
+                snowfall=_num(h["snowfall"][i + 1]),
+                weather_code=int(_num(h["weather_code"][i + 1])),
             )
-            for i, t in enumerate(h["time"])
+            for i in range(len(times) - 1)
         )
 
         d = raw["daily"]

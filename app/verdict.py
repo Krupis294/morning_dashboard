@@ -39,8 +39,10 @@ def _window(now: datetime, watch_until: time, tz: ZoneInfo) -> tuple[date, bool,
         start = local_now.replace(minute=0, second=0, microsecond=0)
     else:
         day, is_tomorrow = local_now.date() + timedelta(days=1), True
-        start = datetime.combine(day, min(TOMORROW_WINDOW_START, watch_until), tz)
+        start = datetime.combine(day, TOMORROW_WINDOW_START, tz)
     end = datetime.combine(day, watch_until, tz)
+    if start >= end:  # watch time at or before 6:00: watch at least the hour before it
+        start = (end - timedelta(hours=1)).replace(minute=0)
     return day, is_tomorrow, start, end
 
 
@@ -65,11 +67,14 @@ def evaluate(forecast: Forecast, settings: Settings, now: datetime) -> Verdict:
             triggering=frozenset(triggering),
         )
 
+    # Each hour is the slot [time, time + 1 h). The window holds every slot that starts
+    # before the watch time, from the slot we are in now.
+    last_slot = (end - timedelta(microseconds=1)).replace(minute=0, second=0, microsecond=0)
     available = {h.time for h in forecast.hours}
-    if start not in available or end.replace(minute=0) not in available:
+    if start not in available or last_slot not in available:
         return verdict(Kind.NO_DATA)
 
-    window = [h for h in forecast.hours if start <= h.time <= end]
+    window = [h for h in forecast.hours if start <= h.time < end]
     peak = max(window, key=lambda h: h.precip_probability)  # max() keeps the first on ties
     wet = [h for h in window if _triggers(h, settings)]
     if not wet:

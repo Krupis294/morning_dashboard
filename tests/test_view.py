@@ -25,9 +25,9 @@ def test_rain_view():
     assert str(v.sentence) == "Od <b>14:00</b> prší, nejvíc <b>75 %</b> v 15:00. Hlídám do 17:00."
     assert v.date_label == "čtvrtek 26. listopadu" and v.day_tag is None
     assert v.hours[0].label == "6" and v.hours[-1].label == "23"
-    assert [t.label for t in v.hours if t.state == "wet"] == ["14", "15", "16", "17"]
-    assert [t.label for t in v.hours if t.is_end] == ["17"]
-    assert v.hours[12].state == "out"  # 18:00
+    assert [t.label for t in v.hours if t.state == "wet"] == ["14", "15", "16"]
+    assert [t.label for t in v.hours if t.is_end] == ["16"]
+    assert v.hours[11].state == "out"  # 17:00-18:00
     assert v.max_min == "max 6°, min 1°" and v.feels_like == "-1°" and v.wind == "14 km/h"
     assert v.icon == "ph-fill ph-umbrella" and v.hours[0].icon == "ph ph-cloud"
     assert v.watch_label == "do 17:00"

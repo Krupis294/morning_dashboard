@@ -24,7 +24,7 @@ def test_rain_in_window():
     assert v.window_start == at(6) and v.window_end == at(17)
     assert v.start == at(14)
     assert (v.max_probability, v.max_probability_at) == (75, at(15))
-    assert v.triggering == {at(14), at(15), at(16), at(17)}
+    assert v.triggering == {at(14), at(15), at(16)}  # 17:00-18:00 is after going home
 
 
 def test_clear_reports_max_probability():
@@ -53,7 +53,7 @@ def test_probability_threshold_is_inclusive():
 
 
 def test_rain_outside_window_is_ignored():
-    assert evaluate(fc(probs={5: 90, 18: 90}), S, at(6, 45)).kind == Kind.CLEAR
+    assert evaluate(fc(probs={5: 90, 17: 90}), S, at(6, 45)).kind == Kind.CLEAR
 
 
 def test_after_watch_until_uses_tomorrow_from_six():
@@ -70,7 +70,7 @@ def test_exactly_at_watch_until_switches_to_tomorrow():
 def test_watch_until_before_six():
     s = Settings(location=PRAHA, watch_until=time(5, 0))
     v = evaluate(fc(), s, at(20, 0))
-    assert v.window_start == at(5, day=27) == v.window_end
+    assert (v.window_start, v.window_end) == (at(4, day=27), at(5, day=27))
 
 
 def test_no_data_when_forecast_does_not_cover_window():
@@ -81,3 +81,9 @@ def test_no_data_when_forecast_does_not_cover_window():
 def test_now_in_utc_is_converted():
     v = evaluate(fc(probs=RAIN_PROBS), S, at(6, 45).astimezone(timezone.utc))
     assert v.window_start == at(6)
+
+
+def test_rain_just_before_non_round_watch_time():
+    s = Settings(location=PRAHA, watch_until=time(17, 30))
+    v = evaluate(fc(probs={17: 80}), s, at(6, 45))
+    assert v.kind == Kind.RAIN and v.start == at(17)

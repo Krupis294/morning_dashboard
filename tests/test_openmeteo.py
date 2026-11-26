@@ -14,7 +14,7 @@ def _client(handler) -> OpenMeteoClient:
 
 def test_parse_forecast_builds_aware_hours():
     f = parse_forecast(raw_forecast(probs=RAIN_PROBS))
-    assert len(f.hours) == 48
+    assert len(f.hours) == 47  # the last timestamp has no following hour
     h = f.hours[15]
     assert h.time == datetime(2026, 11, 26, 15, tzinfo=ZoneInfo("Europe/Prague"))
     assert h.precip_probability == 75
@@ -22,10 +22,18 @@ def test_parse_forecast_builds_aware_hours():
     assert f.current.wind_speed == 14.0
 
 
+def test_slot_takes_precipitation_from_next_timestamp():
+    raw = raw_forecast()
+    raw["hourly"]["precipitation_probability"][15] = 99  # reported at 15:00, means 14:00-15:00
+    raw["hourly"]["temperature_2m"][14] = -5.0  # instant value at 14:00
+    h = parse_forecast(raw).hours[14]
+    assert h.time.hour == 14 and h.precip_probability == 99 and h.temperature == -5.0
+
+
 def test_null_values_become_zero():
     raw = raw_forecast()
-    raw["hourly"]["precipitation_probability"][10] = None
-    raw["hourly"]["precipitation"][10] = None
+    raw["hourly"]["precipitation_probability"][11] = None
+    raw["hourly"]["precipitation"][11] = None
     h = parse_forecast(raw).hours[10]
     assert h.precip_probability == 0 and h.precipitation == 0.0
 
