@@ -289,3 +289,26 @@ def test_news_hidden_when_feed_down_without_cache(tmp_path):
 def test_settings_has_news_checkbox(tmp_path):
     c, _ = _make_with_news(tmp_path)
     assert 'name="show_news"' in c.get("/nastaveni").text and "checked" in c.get("/nastaveni").text
+
+
+def test_unexpected_news_error_does_not_break_page(tmp_path):
+    def boom():
+        raise RuntimeError("unexpected")
+
+    c, _ = _make_with_news(tmp_path, fetch=boom)
+    r = c.get("/")
+    assert r.status_code == 200 and "Vezmi si deštník." in r.text and 'id="news"' not in r.text
+
+
+def test_hanging_feed_does_not_hold_the_page(tmp_path, monkeypatch):
+    import app.main
+    monkeypatch.setattr(app.main, "NEWS_WAIT_S", 0.3)
+
+    def hang():
+        time_mod.sleep(2)
+        return rss([rss_item()])
+
+    c, _ = _make_with_news(tmp_path, fetch=hang)
+    start = time_mod.monotonic()
+    r = c.get("/")
+    assert r.status_code == 200 and time_mod.monotonic() - start < 1.5

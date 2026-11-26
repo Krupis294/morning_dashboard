@@ -1,4 +1,5 @@
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -24,7 +25,9 @@ def test_parse_feed():
 
 def test_only_thn_links():
     links = ["http://thehackernews.com/a.html", "https://evil.cz/a.html", "https://thehackernews.com.evil.cz/a",
-             "javascript:alert(1)", "https://www.thehackernews.com/ok.html", "https://thehackernews.com/ok2.html"]
+             "javascript:alert(1)", "https://evil.cz\\@thehackernews.com/x", "https://u:p@thehackernews.com/x",
+             "https://thehackernews.com:8443/x", "https://thehackernews.com/a b",
+             "https://www.thehackernews.com/ok.html", "https://thehackernews.com/ok2.html"]
     urls = [a.url for a in parse_feed(rss([rss_item(link=link) for link in links]))]
     assert urls == ["https://www.thehackernews.com/ok.html", "https://thehackernews.com/ok2.html"]
 
@@ -48,6 +51,8 @@ def test_thumbnail_resized_or_dropped():
     assert thumbnail("http://blogger.googleusercontent.com/img/s1600/x.jpg") is None
     assert thumbnail("https://blogger.googleusercontent.com/img/x.jpg") is None
     assert thumbnail(None) is None
+    assert thumbnail("https://evil.cz\\@blogger.googleusercontent.com/img/s1600/x.jpg") is None
+    assert thumbnail("https://blogger.googleusercontent.com:444/img/s1600/x.jpg") is None
 
 
 def test_broken_xml_raises():
@@ -91,7 +96,7 @@ def test_failure_uses_cache_or_nothing(tmp_path, caplog):
     with caplog.at_level(logging.WARNING, logger="app.news"):
         assert get_news(path, Fetch(fail=True), NOW) == ()
     assert "down" in caplog.text
-    get_news(path, Fetch(), NOW)
+    get_news(path, Fetch(), NOW + timedelta(minutes=6))  # after the retry pause
     assert len(get_news(path, Fetch(fail=True), NOW + timedelta(hours=2))) == 1
 
 
@@ -115,3 +120,42 @@ def test_news_view_limit_and_order():
     items = build_news_view(articles, NOW)
     assert [i.title for i in items] == ["T6", "T5", "T4", "T3", "T2"]
     assert items[0].when == "před 2 h" and items[0].image.endswith("/w240-h136-c/gitcat.jpg")
+
+
+def test_unknown_encoding_raises_news_error():
+    with pytest.raises(NewsError):
+        parse_feed(b'<?xml version="1.0" encoding="bogus"?><rss/>')
+
+
+def test_date_without_zone_is_utc():
+    a = parse_feed(rss([rss_item(pub="Thu, 26 Nov 2026 10:00:00 -0000")]))[0]
+    assert a.published == datetime(2026, 11, 26, 10, 0, tzinfo=timezone.utc)
+
+
+def test_fetch_has_a_total_deadline():
+    def slow_body():
+        for _ in range(10):
+            time.sleep(0.2)
+            yield b"<"
+
+    client = NewsClient(httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=slow_body()))),
+                        timeout=0.5)
+    start = time.monotonic()
+    with pytest.raises(NewsError):
+        client.fetch()
+    assert time.monotonic() - start < 1.2
+
+
+def test_failure_pauses_retries(tmp_path):
+    path = tmp_path / "news.json"
+    get_news(path, Fetch(), NOW)
+    fail = Fetch(fail=True)
+    get_news(path, fail, NOW + timedelta(minutes=31))
+    assert len(get_news(path, fail, NOW + timedelta(minutes=33))) == 1 and fail.calls == 1
+    get_news(path, fail, NOW + timedelta(minutes=37))
+    assert fail.calls == 2
+    nothing = Fetch(fail=True)
+    other = tmp_path / "other.json"
+    get_news(other, nothing, NOW)
+    get_news(other, nothing, NOW + timedelta(minutes=1))
+    assert nothing.calls == 1

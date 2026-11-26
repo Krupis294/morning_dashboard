@@ -5,14 +5,15 @@ import json
 import logging
 import os
 import re
+import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from zoneinfo import ZoneInfo
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlsplit, urlunsplit
+from pathlib import Path
+from urllib.parse import SplitResult, urlsplit, urlunsplit
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -27,6 +28,7 @@ ARTICLE_HOST = "thehackernews.com"
 IMAGE_HOST = "blogger.googleusercontent.com"
 THUMB_SIZE = "w240-h136-c"
 MAX_AGE = timedelta(minutes=30)
+RETRY_AFTER = timedelta(minutes=5)
 SHOWN = 5
 LOCAL_TZ = ZoneInfo("Europe/Prague")
 # Blogger serves any size when the size segment before the file name is replaced.
@@ -46,23 +48,39 @@ class Article:
     image: str | None
 
 
-def _is_article_url(url: str) -> bool:
-    parts = urlsplit(url)
-    host = (parts.hostname or "").lower()
-    return parts.scheme == "https" and (host == ARTICLE_HOST or host.endswith("." + ARTICLE_HOST))
+_UNSAFE_URL = re.compile(r"[\\\s\x00-\x1f\x7f]")
+
+
+def _plain_https(url: str) -> SplitResult | None:
+    """Parsed https URL without tricks that browsers and Python read differently."""
+    if _UNSAFE_URL.search(url):
+        return None  # e.g. "https://evil.cz\\@thehackernews.com": browsers treat "\\" as "/"
+    try:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or parts.username or parts.password or parts.port is not None:
+            return None
+    except ValueError:
+        return None
+    return parts
+
+
+def _article_url(url: str) -> str | None:
+    parts = _plain_https(url)
+    host = (parts.hostname or "").lower() if parts else ""
+    if not (host == ARTICLE_HOST or host.endswith("." + ARTICLE_HOST)):
+        return None
+    return urlunsplit(("https", host, parts.path, parts.query, ""))
 
 
 def thumbnail(url: str | None) -> str | None:
     """Small version of a feed image, or None when it is not a resizable Blogger image."""
-    if not url:
-        return None
-    parts = urlsplit(url)
-    if parts.scheme != "https" or (parts.hostname or "").lower() != IMAGE_HOST:
+    parts = _plain_https(url) if url else None
+    if parts is None or (parts.hostname or "").lower() != IMAGE_HOST:
         return None
     path, count = _SIZE_SEGMENT.subn(f"/{THUMB_SIZE}/", parts.path, count=1)
     if not count:
         return None  # never fall back to the full 1600 px image
-    return urlunsplit(parts._replace(path=path, query="", fragment=""))
+    return urlunsplit(("https", IMAGE_HOST, path, "", ""))
 
 
 def _plain_text(text: str) -> str:
@@ -76,18 +94,21 @@ def _plain_text(text: str) -> str:
 def parse_feed(xml: bytes) -> tuple[Article, ...]:
     try:
         root = ET.fromstring(xml)
-    except ET.ParseError as exc:
+    except (ET.ParseError, LookupError, ValueError) as exc:  # LookupError: unknown declared encoding
         raise NewsError(f"Broken feed: {exc}") from exc
     articles = []
     for item in root.iter("item"):
         title = (item.findtext("title") or "").strip()
-        link = (item.findtext("link") or "").strip()
-        if not title or not _is_article_url(link):
+        link = _article_url((item.findtext("link") or "").strip())
+        if not title or not link:
             continue
         try:
-            published = parsedate_to_datetime(item.findtext("pubDate") or "").astimezone(timezone.utc)
+            published = parsedate_to_datetime(item.findtext("pubDate") or "")
         except (TypeError, ValueError):
             continue
+        if published.tzinfo is None:
+            published = published.replace(tzinfo=timezone.utc)  # "-0000" means UTC, not server time
+        published = published.astimezone(timezone.utc)
         enclosure = item.find("enclosure")
         articles.append(Article(
             title=title,
@@ -106,6 +127,7 @@ class NewsClient:
         self._timeout = timeout
 
     def fetch(self) -> bytes:
+        deadline = time.monotonic() + self._timeout  # httpx timeouts are per read, not per request
         try:
             with self._http.stream("GET", self._url, timeout=self._timeout) as response:
                 response.raise_for_status()
@@ -114,47 +136,78 @@ class NewsClient:
                     body.extend(chunk)
                     if len(body) > MAX_BYTES:
                         raise NewsError("Feed is larger than 2 MB")
-        except httpx.HTTPError as exc:
+                    if time.monotonic() > deadline:
+                        raise NewsError(f"Feed took longer than {self._timeout:.0f} s")
+        except (httpx.HTTPError, httpx.StreamError, httpx.InvalidURL, httpx.CookieConflict) as exc:
             raise NewsError(str(exc)) from exc
         return bytes(body)
 
 
-def _read_cache(path: Path) -> tuple[datetime, tuple[Article, ...]] | None:
+@dataclass(frozen=True)
+class _Cache:
+    xml: str | None
+    fetched_at: datetime | None
+    failed_at: datetime | None
+    articles: tuple[Article, ...]
+
+
+def _aware(value) -> datetime | None:
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(value)
+    return parsed if parsed.tzinfo else None
+
+
+def _read_cache(path: Path) -> _Cache:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-        fetched_at = datetime.fromisoformat(data["fetched_at"])
-        if fetched_at.tzinfo is None:
-            return None
-        return fetched_at, parse_feed(data["xml"].encode("utf-8"))
+        xml = data.get("xml")
+        articles = parse_feed(xml.encode("utf-8")) if xml else ()
+        return _Cache(xml, _aware(data.get("fetched_at")), _aware(data.get("failed_at")), articles)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, NewsError):
-        return None
+        return _Cache(None, None, None, ())
 
 
-def _write_cache(path: Path, xml: bytes, now: datetime) -> None:
+def _write_cache(path: Path, cache: _Cache) -> None:
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(path.suffix + ".tmp")
-        tmp.write_text(json.dumps({"fetched_at": now.isoformat(), "xml": xml.decode("utf-8", "replace")}),
-                       encoding="utf-8")
+        tmp = path.with_suffix(f"{path.suffix}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({
+            "xml": cache.xml,
+            "fetched_at": cache.fetched_at.isoformat() if cache.fetched_at else None,
+            "failed_at": cache.failed_at.isoformat() if cache.failed_at else None,
+        }), encoding="utf-8")
         os.replace(tmp, path)
     except OSError as exc:
         log.warning("Could not cache news: %s", exc)
 
 
+def cached_news(cache_path: Path) -> tuple[Article, ...]:
+    """Whatever is cached, without fetching (used when a fetch takes too long)."""
+    return _read_cache(cache_path).articles
+
+
 def get_news(
     cache_path: Path, fetch: Callable[[], bytes], now: datetime, max_age: timedelta = MAX_AGE
 ) -> tuple[Article, ...]:
-    """Articles from a cache younger than max_age, else freshly fetched, else the old cache."""
-    cached = _read_cache(cache_path)
-    if cached and now - cached[0] < max_age:
-        return cached[1]
+    """Articles from a cache younger than max_age, else freshly fetched, else the old cache.
+
+    After a failed fetch the feed is left alone for RETRY_AFTER, so an outage does not slow
+    down every page load.
+    """
+    cache = _read_cache(cache_path)
+    if cache.fetched_at and now - cache.fetched_at < max_age:
+        return cache.articles
+    if cache.failed_at and now - cache.failed_at < RETRY_AFTER:
+        return cache.articles
     try:
         xml = fetch()
         articles = parse_feed(xml)
     except NewsError as exc:
         log.warning("News feed failed: %s", exc)
-        return cached[1] if cached else ()
-    _write_cache(cache_path, xml, now)
+        _write_cache(cache_path, _Cache(cache.xml, cache.fetched_at, now, ()))
+        return cache.articles
+    _write_cache(cache_path, _Cache(xml.decode("utf-8", "replace"), now, None, ()))
     return articles
 
 

@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 from app.departures import DepartureService, DeparturesView, build_departures_view
 from app.dpo import DpoClient
 from app.forecast_cache import get_forecast
-from app.news import NewsClient, build_news_view, get_news
+from app.news import NewsClient, build_news_view, cached_news, get_news
 from app.models import Settings
 from app.openmeteo import OpenMeteoClient, OpenMeteoError
 from app.settings_store import (load_settings, parse_settings_form, save_settings, stops_form_values,
@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 SEARCH_ERROR = "Hledání teď nefunguje."
 _CITY_FIELDS = ("city_name", "city_admin1", "city_country", "city_latitude", "city_longitude", "city_timezone")
 MINUTE_STEPS = range(0, 60, 5)
+NEWS_WAIT_S = 4.0  # the page never waits longer than this for the news feed
 
 
 def _to_int(value: str | None) -> int | None:
@@ -112,7 +113,15 @@ def create_app(
             result = get_forecast(settings.location, cache_path, client.forecast, now)
             view = build_dashboard_view(settings, result, now)
             deps = pending.result()
-            news = build_news_view(pending_news.result(), now) if pending_news else ()
+            if pending_news is not None:
+                try:
+                    articles = pending_news.result(timeout=NEWS_WAIT_S)
+                except TimeoutError:
+                    articles = cached_news(news_path)
+                except Exception:  # articles are optional: never let them break the page
+                    log.exception("News section failed")
+                    articles = ()
+                news = build_news_view(articles, now)
         return templates.TemplateResponse(request, "dashboard.html", {"view": view, "departures": deps, "news": news})
 
     @app.get("/favicon.ico", include_in_schema=False)

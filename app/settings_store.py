@@ -61,7 +61,7 @@ def load_settings(path: Path) -> Settings:
             prob_threshold=int(data["prob_threshold"]),
             mm_threshold=float(data["mm_threshold"]),
             stops=_load_stops(data.get("stops")),
-            show_news=bool(data.get("show_news", True)),
+            show_news=data.get("show_news", True) is True,
         )
     except (OSError, ValueError, KeyError, TypeError, ZoneInfoNotFoundError):
         return Settings()

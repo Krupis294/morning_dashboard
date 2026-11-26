@@ -136,3 +136,12 @@ def test_show_news_roundtrip_and_old_file(tmp_path):
     del data["show_news"]
     path.write_text(json.dumps(data))
     assert load_settings(path).show_news is True
+
+
+def test_show_news_string_false_is_off(tmp_path):
+    path = tmp_path / "s.json"
+    save_settings(path, Settings(location=PRAHA))
+    data = json.loads(path.read_text())
+    data["show_news"] = "false"
+    path.write_text(json.dumps(data))
+    assert load_settings(path).show_news is False
