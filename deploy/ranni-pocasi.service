@@ -1,0 +1,17 @@
+[Unit]
+Description=Ranní počasí
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pocasi
+Group=pocasi
+WorkingDirectory=/opt/ranni-pocasi
+StateDirectory=ranni-pocasi
+Environment=POCASI_DATA_DIR=/var/lib/ranni-pocasi
+ExecStart=/opt/ranni-pocasi/.venv/bin/uvicorn app.main:create_default_app --factory --host 0.0.0.0 --port 8000
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
