@@ -71,9 +71,9 @@ def test_rows_minutes_floor_and_hide_under_one():
     poruba, centrum = v.stops[0].directions
     assert [(r.line, r.minutes) for r in poruba.rows] == [("8", 1)]
     assert poruba.rows[0].headsign == "Poruba, vozovna"
-    assert centrum.rows[0].delay == 2 and centrum.rows[0].time == "21:38"
+    assert centrum.rows[0].delay == 2 and centrum.rows[0].time == "21:58"
     assert centrum.rows[0].ts == NOW_TS + 600
-    assert v.updated == "21:28" and v.stops[0].title == "Třebovická"
+    assert v.updated == "21:48" and v.stops[0].title == "Třebovická"
     assert (poruba.name, centrum.name) == ("Poruba", "Centrum")
 
 

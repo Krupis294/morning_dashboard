@@ -74,7 +74,7 @@ TREB = Stop("Z50146", (Direction("Poruba", ("1",)), Direction("Centrum", ("2",))
 STOP_FORM = {"stop-0-code": "Z50146", "stop-0-dir-0-platforms": "1", "stop-0-dir-0-name": "Poruba",
              "stop-0-dir-1-platforms": "2", "stop-0-dir-1-name": "Centrum"}
 
-# DPO departures API (dashboard.dpo.cz). NOW_TS is 2026-11-26 21:28:55 in Prague.
+# DPO departures API (dashboard.dpo.cz). NOW_TS is 2026-11-26 21:48:55 in Prague.
 NOW_TS = 1795726135
 
 
