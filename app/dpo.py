@@ -44,23 +44,36 @@ def _ts(value) -> datetime:
     return datetime.fromtimestamp(ts, timezone.utc)
 
 
+def _trip(t: dict) -> Trip:
+    scheduled = t.get("scheduledDeparture")
+    realtime = t.get("realtimeDeparture")
+    if realtime is None:
+        realtime = scheduled  # no live position yet: trust the timetable
+    if scheduled is None:
+        scheduled = realtime
+    return Trip(
+        line=str(t["shortName"]),
+        headsign=str(t.get("headsign") or ""),
+        platform=str(t.get("platform") or ""),
+        scheduled=_ts(scheduled),
+        realtime=_ts(realtime),
+    )
+
+
 def parse_stop(raw: dict) -> StopBoard:
     try:
         if raw["status"] != "ok":
             raise DpoError(f"DPO status {raw['status']!r}: {raw.get('err_msg')}")
         stop = raw["data"]["stop"]
-        trips = tuple(
-            Trip(
-                line=str(t["shortName"]),
-                headsign=str(t.get("headsign") or ""),
-                platform=str(t.get("platform") or ""),
-                scheduled=_ts(t["scheduledDeparture"]),
-                realtime=_ts(t["realtimeDeparture"]),
-            )
-            for t in stop["trips"]
-        )
-        return StopBoard(name=str(stop["name"]), trips=trips)
-    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+        name = str(stop["name"])
+        trips = []
+        for t in stop.get("trips") or []:
+            try:
+                trips.append(_trip(t))
+            except (KeyError, TypeError, ValueError, OverflowError):
+                continue  # one odd trip must not hide the whole stop
+        return StopBoard(name=name, trips=tuple(trips))
+    except (KeyError, TypeError) as exc:
         raise DpoError(f"Unexpected DPO payload: {exc!r}") from exc
 
 

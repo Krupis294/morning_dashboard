@@ -5,6 +5,7 @@
   const TICK_MS = 15_000;
   const RELOAD_AFTER_MS = 15 * 60_000;
   const SCALE_MIN = 15;
+  const FETCH_TIMEOUT_MS = 10_000;
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let section = document.getElementById("departures");
@@ -14,6 +15,7 @@
   let lastOk = section.querySelector(".departures__updated").dataset.updated;
   let hiddenAt = null;
   let timer = null;
+  let inFlight = false;
 
   const rails = (root) => [...root.querySelectorAll(".rail")];
 
@@ -64,8 +66,13 @@
   }
 
   async function refresh() {
+    if (inFlight) return; // a hung request on a flaky connection must not pile up others
+    inFlight = true;
     try {
-      const response = await fetch(section.dataset.refresh, { cache: "no-store" });
+      const response = await fetch(section.dataset.refresh, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const html = (await response.text()).trim();
       if (!html) {
@@ -86,6 +93,8 @@
     } catch {
       failures += 1;
       if (failures >= 2) markStale();
+    } finally {
+      inFlight = false;
     }
   }
 

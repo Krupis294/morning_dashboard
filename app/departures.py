@@ -123,7 +123,7 @@ def build_departures_view(
         directions = []
         for direction in stop.directions:
             rows = []
-            trips = sorted((t for t in board.trips if t.platform in direction.platforms), key=lambda t: t.realtime)
+            trips = sorted((t for t in board.trips if t.platform.upper() in direction.platforms), key=lambda t: t.realtime)
             for t in trips:
                 minutes = math.floor((t.realtime - now).total_seconds() / 60)
                 if minutes < 1:

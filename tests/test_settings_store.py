@@ -105,3 +105,8 @@ def test_stop_validation_messages():
 def test_stops_form_values_roundtrip():
     assert stops_to_values((TREB,))[0]["directions"][1] == {"key": "1", "platforms": "2", "name": "Centrum"}
     assert stops_form_values(STOP_FORM) == stops_to_values((TREB,))
+
+
+def test_stop_code_and_platforms_are_uppercased():
+    s, _ = parse_settings_form({**VALID, **STOP_FORM, "stop-0-code": " z50146 ", "stop-0-dir-0-platforms": "1a, 2"})
+    assert s.stops[0].code == "Z50146" and s.stops[0].directions[0].platforms == ("1A", "2")

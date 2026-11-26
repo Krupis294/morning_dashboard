@@ -52,3 +52,20 @@ def test_request_shape():
 def test_http_error_raises():
     with pytest.raises(DpoError):
         _client(lambda r: httpx.Response(502)).stop("Z1", datetime.now(timezone.utc))
+
+
+def test_bad_trip_is_skipped_not_the_whole_stop():
+    good = trip("8", "Poruba,vozovna", "1", 300)
+    bad = {**trip("4", "Martinov", "1", 120), "realtimeDeparture": None, "scheduledDeparture": None}
+    assert [t.line for t in parse_stop(raw_stop([bad, good])).trips] == ["8"]
+
+
+def test_missing_realtime_falls_back_to_scheduled():
+    t = {**trip("4", "Martinov", "1", 120), "realtimeDeparture": None}
+    assert parse_stop(raw_stop([t])).trips[0].realtime == datetime.fromtimestamp(NOW_TS + 120, timezone.utc)
+
+
+def test_null_trips_means_no_departures():
+    raw = raw_stop([])
+    raw["data"]["stop"]["trips"] = None
+    assert parse_stop(raw).trips == ()

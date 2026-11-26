@@ -125,7 +125,7 @@ def parse_stops_form(form: Mapping[str, str]) -> tuple[tuple[Stop, ...], dict[st
     errors: dict[str, str] = {}
     stops: list[Stop] = []
     for st in stops_form_values(form):
-        i, code = st["key"], st["code"].strip()
+        i, code = st["key"], st["code"].strip().upper()
         rows = [d for d in st["directions"] if d["platforms"].strip() or d["name"].strip()]
         if not code and not rows:
             continue  # an empty card the user did not fill in
@@ -136,7 +136,7 @@ def parse_stops_form(form: Mapping[str, str]) -> tuple[tuple[Stop, ...], dict[st
         directions = []
         for d in rows:
             prefix = f"stop-{i}-dir-{d['key']}"
-            platforms = tuple(p.strip() for p in d["platforms"].split(","))
+            platforms = tuple(p.strip().upper() for p in d["platforms"].split(","))
             if not all(_PLATFORM_RE.match(p) for p in platforms):
                 errors[f"{prefix}-platforms"] = ERR_PLATFORMS
             name = d["name"].strip()
