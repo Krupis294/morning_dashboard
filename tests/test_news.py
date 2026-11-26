@@ -1,9 +1,11 @@
-from datetime import datetime, timezone
+import logging
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
-from app.news import NewsClient, NewsError, parse_feed, thumbnail
+from app.news import NewsClient, NewsError, build_news_view, get_news, parse_feed, relative_time, thumbnail
 from tests.factories import THN_IMG, rss, rss_item
 
 
@@ -59,3 +61,57 @@ def test_client_errors():
     with pytest.raises(NewsError):
         _client(lambda r: httpx.Response(200, content=b"x" * (2 * 1024 * 1024 + 1))).fetch()
     assert _client(lambda r: httpx.Response(200, content=rss([]))).fetch().startswith(b"<?xml")
+
+
+NOW = datetime(2026, 11, 26, 18, 0, tzinfo=timezone.utc)  # 19:00 in Prague
+PRG = ZoneInfo("Europe/Prague")
+
+
+class Fetch:
+    def __init__(self, fail=False):
+        self.fail, self.calls = fail, 0
+
+    def __call__(self):
+        self.calls += 1
+        if self.fail:
+            raise NewsError("down")
+        return rss([rss_item()])
+
+
+def test_fresh_cache_skips_fetch(tmp_path):
+    ok = Fetch()
+    get_news(tmp_path / "news.json", ok, NOW)
+    assert len(get_news(tmp_path / "news.json", ok, NOW + timedelta(minutes=29))) == 1 and ok.calls == 1
+    get_news(tmp_path / "news.json", ok, NOW + timedelta(minutes=31))
+    assert ok.calls == 2
+
+
+def test_failure_uses_cache_or_nothing(tmp_path, caplog):
+    path = tmp_path / "news.json"
+    with caplog.at_level(logging.WARNING, logger="app.news"):
+        assert get_news(path, Fetch(fail=True), NOW) == ()
+    assert "down" in caplog.text
+    get_news(path, Fetch(), NOW)
+    assert len(get_news(path, Fetch(fail=True), NOW + timedelta(hours=2))) == 1
+
+
+def test_corrupted_cache_is_ignored(tmp_path):
+    path = tmp_path / "news.json"
+    path.write_text("{oops")
+    assert len(get_news(path, Fetch(), NOW)) == 1
+
+
+def test_relative_time():
+    at = lambda **kw: NOW - timedelta(**kw)
+    assert relative_time(at(seconds=30), NOW) == "právě teď"
+    assert relative_time(at(minutes=25), NOW) == "před 25 min"
+    assert relative_time(at(hours=3, minutes=10), NOW) == "před 3 h"
+    assert relative_time(datetime(2026, 11, 25, 20, 43, tzinfo=PRG), NOW) == "včera 20:43"
+    assert relative_time(datetime(2026, 11, 24, 9, 0, tzinfo=PRG), NOW) == "24. 11."
+
+
+def test_news_view_limit_and_order():
+    articles = parse_feed(rss([rss_item(title=f"T{i}", pub=f"Thu, 26 Nov 2026 {10 + i}:00:00 +0000") for i in range(7)]))
+    items = build_news_view(articles, NOW)
+    assert [i.title for i in items] == ["T6", "T5", "T4", "T3", "T2"]
+    assert items[0].when == "před 2 h" and items[0].image.endswith("/w240-h136-c/gitcat.jpg")
