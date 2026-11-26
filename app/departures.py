@@ -1,12 +1,22 @@
 """Fetch DPO departures for the configured stops and shape them for the page."""
 
 import logging
+import math
+import re
 import threading
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor, wait
+from dataclasses import dataclass
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
+from app.czech import format_time
 from app.dpo import DpoError, StopBoard
+from app.models import Stop
+
+MAX_ROWS = 5
+TRAM_SCALE_MIN = 15
+DPO_TZ = ZoneInfo("Europe/Prague")
 
 log = logging.getLogger(__name__)
 
@@ -58,3 +68,71 @@ class DepartureService:
                 log.warning("DPO stop %s failed: %s", code, exc)
                 result[code] = None
         return result
+
+
+@dataclass(frozen=True)
+class DepartureRow:
+    line: str
+    headsign: str
+    minutes: int
+    time: str
+    delay: int  # minutes, 0 when on time
+    ts: int  # unix seconds of the real departure, for the page's countdown
+
+
+@dataclass(frozen=True)
+class DirectionView:
+    name: str
+    rows: tuple[DepartureRow, ...]
+    tram_pos: float | None  # 0 = far away, 1 = at the stop; None = no departures
+
+
+@dataclass(frozen=True)
+class StopView:
+    title: str
+    failed: bool
+    directions: tuple[DirectionView, ...]
+
+
+@dataclass(frozen=True)
+class DeparturesView:
+    updated: str
+    stops: tuple[StopView, ...]
+
+
+def _headsign(text: str) -> str:
+    return re.sub(r",\s*", ", ", text)
+
+
+def build_departures_view(
+    stops: tuple[Stop, ...], boards: Mapping[str, StopBoard | None], now: datetime
+) -> DeparturesView:
+    views = []
+    for stop in stops:
+        board = boards.get(stop.code)
+        if board is None:
+            views.append(StopView(title=stop.code, failed=True, directions=()))
+            continue
+        directions = []
+        for direction in stop.directions:
+            rows = []
+            trips = sorted((t for t in board.trips if t.platform in direction.platforms), key=lambda t: t.realtime)
+            for t in trips:
+                minutes = math.floor((t.realtime - now).total_seconds() / 60)
+                if minutes < 1:
+                    continue  # too late to catch, like the old board
+                delay = round((t.realtime - t.scheduled).total_seconds() / 60)
+                rows.append(DepartureRow(
+                    line=t.line,
+                    headsign=_headsign(t.headsign),
+                    minutes=minutes,
+                    time=format_time(t.realtime.astimezone(DPO_TZ)),
+                    delay=max(delay, 0),
+                    ts=int(t.realtime.timestamp()),
+                ))
+                if len(rows) == MAX_ROWS:
+                    break
+            tram_pos = 1 - min(rows[0].minutes, TRAM_SCALE_MIN) / TRAM_SCALE_MIN if rows else None
+            directions.append(DirectionView(name=direction.name, rows=tuple(rows), tram_pos=tram_pos))
+        views.append(StopView(title=board.name or stop.code, failed=False, directions=tuple(directions)))
+    return DeparturesView(updated=format_time(now.astimezone(DPO_TZ)), stops=tuple(views))
