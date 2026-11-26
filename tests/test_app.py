@@ -1,15 +1,16 @@
 import logging
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
 
+from app.dpo import StopBoard, Trip
 from app.main import create_app
 from app.models import Settings
 from app.openmeteo import OpenMeteoError
 from app.settings_store import load_settings, save_settings
-from tests.factories import PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, VALID, raw_forecast
+from tests.factories import PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, TREB, VALID, raw_forecast
 
 
 def clock() -> datetime:
@@ -121,3 +122,61 @@ def test_unusual_saved_minute_stays_selectable(tmp_path):
     save_settings(tmp_path / "settings.json", Settings(location=PRAHA, watch_until=time(16, 7)))
     r = TestClient(create_app(tmp_path, FakeClient(), clock)).get("/nastaveni")
     assert '<option value="7" selected>07</option>' in r.text
+
+
+
+class FakeDepartures:
+    """Stands in for DepartureService; builds trips relative to the requested time."""
+
+    def __init__(self, fail: bool = False, empty: bool = False):
+        self.fail, self.empty = fail, empty
+
+    def boards(self, codes, now):
+        if self.fail:
+            return {code: None for code in codes}
+        trips = () if self.empty else (
+            Trip("8", "Poruba,vozovna", "1", now + timedelta(seconds=300), now + timedelta(seconds=300)),
+            Trip("4", "Hranečník", "2", now + timedelta(seconds=420), now + timedelta(seconds=540)),
+        )
+        return {code: StopBoard("Třebovická", trips) for code in codes}
+
+
+def _make_with_stops(tmp_path, departures, weather_fail=False):
+    save_settings(tmp_path / "settings.json", Settings(location=PRAHA, stops=(TREB,)))
+    return TestClient(create_app(tmp_path, FakeClient(weather_fail), clock, departures))
+
+
+def test_dashboard_shows_departures(tmp_path):
+    text = _make_with_stops(tmp_path, FakeDepartures()).get("/").text
+    assert 'id="departures"' in text and "Třebovická" in text and "Poruba, vozovna" in text
+    assert "+2" in text and "5 min" in text
+
+
+def test_departures_hidden_without_stops(client_with_praha):
+    assert 'id="departures"' not in client_with_praha.get("/").text
+
+
+def test_departures_fragment(tmp_path):
+    r = _make_with_stops(tmp_path, FakeDepartures()).get("/odjezdy")
+    assert r.status_code == 200 and 'id="departures"' in r.text and 'data-ts="' in r.text
+    assert "aktualizováno 6:45" in r.text and "<html" not in r.text
+
+
+def test_departures_fragment_without_stops(client_with_praha):
+    r = client_with_praha.get("/odjezdy")
+    assert r.status_code == 200 and r.text == ""
+
+
+def test_departures_failed_stop(tmp_path):
+    text = _make_with_stops(tmp_path, FakeDepartures(fail=True)).get("/").text
+    assert "Odjezdy teď nejdou načíst." in text and "Vezmi si deštník." in text
+
+
+def test_departures_shown_when_weather_down(tmp_path):
+    text = _make_with_stops(tmp_path, FakeDepartures(), weather_fail=True).get("/").text
+    assert "Nemám předpověď." in text and "Třebovická" in text
+
+
+def test_empty_direction(tmp_path):
+    text = _make_with_stops(tmp_path, FakeDepartures(empty=True)).get("/").text
+    assert "Teď nic nejede." in text and "tram--idle" in text

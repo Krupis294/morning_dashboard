@@ -161,6 +161,63 @@ a { color: inherit; }
 .details i { font-size: 1.2rem; color: var(--text-3); }
 .details b { display: block; font-weight: 600; font-size: 0.95rem; }
 
+/* ---------- departures ---------- */
+.departures { display: flex; flex-direction: column; gap: 14px; padding-top: 6px; }
+.departures__head { margin-bottom: 0; }
+.departures__updated--stale { color: var(--warn) !important; }
+.dep-stop { display: flex; flex-direction: column; gap: 10px; }
+.dep-stop__name { font-size: 1.05rem; font-weight: 600; }
+.dep-stop__error, .dep-dir__empty { color: var(--text-2); font-size: 0.9rem; }
+.dep-dir__empty { padding: 6px 0 10px; }
+.dep-dirs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.dep-dir { background: var(--surface); border-radius: var(--radius-block); padding: 4px 14px 6px; min-width: 0; }
+.dep-dir__name {
+  display: flex; align-items: center; gap: 6px;
+  padding: 10px 0 2px;
+  color: var(--text-2); font-size: 0.82rem; font-weight: 600;
+}
+
+/* tram on its rails: the mover spans (track - tram), so --pos 1 puts the tram's nose at the stop */
+.rail { position: relative; display: flex; align-items: flex-end; gap: 4px; height: 44px; margin: 2px 0 4px; }
+.rail__track {
+  position: relative; flex: 1; height: 100%;
+  background:
+    linear-gradient(var(--line), var(--line)) bottom 1px left / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 9px) bottom 0 left / 100% 4px no-repeat;
+}
+.rail__mover {
+  position: absolute; left: 0; bottom: 3px;
+  width: calc(100% - 92px);
+  transform: translateX(calc(var(--pos, 0) * 100%));
+  transition: transform 1.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.rail--instant .rail__mover { transition: none; }
+.rail__stop { font-size: 1.25rem; color: var(--accent); padding-bottom: 2px; }
+.tram { display: block; width: 92px; height: auto; }
+.tram__body { fill: #4aa3e3; transition: fill 0.3s ease; }
+.tram--idle .tram__body { fill: var(--text-3); }
+.tram--idle .rail__stop { color: var(--text-3); }
+
+.dep-list { list-style: none; }
+.dep {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center; gap: 10px;
+  padding: 9px 0; font-size: 0.92rem;
+}
+.dep + .dep { border-top: 1px solid var(--line); }
+.dep__line {
+  padding: 3px 0; border-radius: var(--radius-tag);
+  background: var(--bg); text-align: center; font-weight: 700; font-size: 0.85rem;
+}
+.dep__to { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dep__when { text-align: right; font-weight: 600; white-space: nowrap; }
+.dep__when small { display: block; color: var(--text-3); font-size: 0.75rem; font-weight: 400; }
+.late { color: var(--warn); font-weight: 600; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rail__mover { transition: none; }
+}
+
 /* ---------- desktop ---------- */
 @media (min-width: 1024px) {
   .page { padding: 32px 40px 40px; gap: 28px; }
@@ -184,6 +241,8 @@ a { color: inherit; }
     overflow: visible; margin: 0; padding: 0;
   }
   .hour { flex: none; }
+  .departures { border-top: 1px solid var(--line); padding-top: 12px; }
+  .dep-dirs { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
 }
 
 /* ---------- buttons ---------- */

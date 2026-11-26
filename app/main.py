@@ -13,6 +13,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app.departures import DepartureService, DeparturesView, build_departures_view
+from app.dpo import DpoClient
 from app.forecast_cache import get_forecast
 from app.models import Settings
 from app.openmeteo import OpenMeteoClient, OpenMeteoError
@@ -52,7 +54,12 @@ def _form_values(settings: Settings) -> dict[str, str]:
     return values
 
 
-def create_app(data_dir: Path, client: OpenMeteoClient, clock: Callable[[], datetime]) -> FastAPI:
+def create_app(
+    data_dir: Path,
+    client: OpenMeteoClient,
+    clock: Callable[[], datetime],
+    departures: DepartureService | None = None,
+) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
@@ -73,15 +80,29 @@ def create_app(data_dir: Path, client: OpenMeteoClient, clock: Callable[[], date
             status_code=status,
         )
 
+    def departures_view(settings: Settings, now: datetime) -> DeparturesView | None:
+        if departures is None or not settings.stops:
+            return None
+        boards = departures.boards([stop.code for stop in settings.stops], now)
+        return build_departures_view(settings.stops, boards, now)
+
     @app.get("/", response_class=HTMLResponse)
     def dashboard(request: Request):
         settings = load_settings(settings_path)
-        view = None
+        view = deps = None
         if settings.location is not None:
             now = clock()
             result = get_forecast(settings.location, cache_path, client.forecast, now)
             view = build_dashboard_view(settings, result, now)
-        return templates.TemplateResponse(request, "dashboard.html", {"view": view})
+            deps = departures_view(settings, now)
+        return templates.TemplateResponse(request, "dashboard.html", {"view": view, "departures": deps})
+
+    @app.get("/odjezdy", response_class=HTMLResponse)
+    def departures_fragment(request: Request):
+        deps = departures_view(load_settings(settings_path), clock())
+        if deps is None:
+            return HTMLResponse("")
+        return templates.TemplateResponse(request, "_departures.html", {"departures": deps})
 
     @app.get("/nastaveni", response_class=HTMLResponse)
     def settings_page(request: Request):
@@ -114,5 +135,6 @@ def create_app(data_dir: Path, client: OpenMeteoClient, clock: Callable[[], date
 def create_default_app() -> FastAPI:
     """Entry point for `uvicorn app.main:create_default_app --factory`."""
     data_dir = Path(os.environ.get("POCASI_DATA_DIR", "data"))
-    client = OpenMeteoClient(httpx.Client(headers={"User-Agent": "ranni-pocasi"}))
-    return create_app(data_dir, client, lambda: datetime.now(timezone.utc))
+    http = httpx.Client(headers={"User-Agent": "ranni-pocasi"})
+    departures = DepartureService(DpoClient(http).stop)
+    return create_app(data_dir, OpenMeteoClient(http), lambda: datetime.now(timezone.utc), departures)

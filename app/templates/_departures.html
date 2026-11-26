@@ -1,0 +1,37 @@
+<section id="departures" class="departures" data-refresh="/odjezdy" aria-label="Odjezdy">
+  <h2 class="block-label departures__head">Odjezdy
+    <span class="departures__updated" data-updated="{{ departures.updated }}">aktualizováno {{ departures.updated }}</span>
+  </h2>
+  {% for stop in departures.stops %}
+  <div class="dep-stop">
+    <h3 class="dep-stop__name">{{ stop.title }}</h3>
+    {% if stop.failed %}
+    <p class="dep-stop__error">Odjezdy teď nejdou načíst.</p>
+    {% else %}
+    <div class="dep-dirs">
+      {% for d in stop.directions %}
+      <div class="dep-dir">
+        <h4 class="dep-dir__name"><i class="ph ph-arrow-right" aria-hidden="true"></i>{{ d.name }}</h4>
+        <div class="rail{% if d.tram_pos is none %} tram--idle{% endif %}" style="--pos: {{ '%.3f' % (d.tram_pos or 0) }}" aria-hidden="true">
+          <div class="rail__track"><div class="rail__mover">{% include "_tram.svg.html" %}</div></div>
+          <i class="ph ph-map-pin rail__stop"></i>
+        </div>
+        {% if d.rows %}
+        <ol class="dep-list">
+          {% for r in d.rows %}
+          <li class="dep" data-ts="{{ r.ts }}">
+            <span class="dep__line">{{ r.line }}</span>
+            <span class="dep__to">{{ r.headsign }}</span>
+            <span class="dep__when"><span class="dep__min">{{ r.minutes }} min</span><small>{{ r.time }}{% if r.delay %} <span class="late">+{{ r.delay }}</span>{% endif %}</small></span>
+          </li>
+          {% endfor %}
+        </ol>
+        {% endif %}
+        <p class="dep-dir__empty"{% if d.rows %} hidden{% endif %}>Teď nic nejede.</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>

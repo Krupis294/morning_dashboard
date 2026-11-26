@@ -58,5 +58,7 @@
   </section>
   {% endif %}
 </div>
+{% if departures %}{% include "_departures.html" %}{% endif %}
 {% endif %}
 {% endblock %}
+{% block scripts %}{% if departures %}<script src="/static/js/departures.js" defer></script>{% endif %}{% endblock %}
