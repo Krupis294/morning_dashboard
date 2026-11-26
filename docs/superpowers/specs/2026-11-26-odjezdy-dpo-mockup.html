@@ -1,0 +1,110 @@
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
+<style>
+  .wx { --bg:#f3f4f6; --surface:#fff; --text:#15171a; --text-2:#5a606a; --text-3:#6f757f; --line:#e2e5ea; --accent:#2b56cc; --accent-soft:#e5ebfa; --warn:#b4441f;
+        font-family:"Geist",system-ui,sans-serif; font-variant-numeric:tabular-nums; color:var(--text); }
+  @media (prefers-color-scheme: dark) { .wx { --bg:#0e1012; --surface:#171a1e; --text:#eceef1; --text-2:#a0a6b0; --text-3:#868c96; --line:#282c32; --accent:#7393ff; --accent-soft:rgba(115,147,255,.14); --warn:#f08a63; } }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:1.5rem; align-items:start; }
+  .pick { cursor:pointer; border-radius:34px; padding:10px; border:2px solid transparent; }
+  .pick.selected { border-color:var(--selected-border); background:var(--selected-bg); }
+  .cap { padding:12px 8px 0; } .cap p { color:var(--text-secondary); font-size:.88rem; }
+  .phone { max-width:360px; margin:0 auto; background:var(--bg); border:1px solid var(--line); border-radius:28px; padding:20px 18px 24px; display:flex; flex-direction:column; gap:14px; }
+  .fade { color:var(--text-3); font-size:.8rem; border-bottom:1px dashed var(--line); padding-bottom:10px; }
+  .sec-h { display:flex; justify-content:space-between; align-items:baseline; font-size:.85rem; font-weight:600; }
+  .sec-h span { color:var(--text-3); font-weight:500; }
+  .stop { font-size:1.05rem; font-weight:600; margin-top:4px; }
+  .dir { background:var(--surface); border-radius:16px; padding:4px 14px; }
+  .dir h4 { font-size:.8rem; color:var(--text-2); font-weight:600; padding:10px 0 4px; display:flex; gap:6px; align-items:center; }
+  .row { display:grid; grid-template-columns:34px 1fr auto; gap:10px; align-items:center; padding:9px 0; font-size:.92rem; }
+  .row + .row { border-top:1px solid var(--line); }
+  .ln { font-weight:700; font-size:.85rem; background:var(--bg); border-radius:8px; text-align:center; padding:3px 0; }
+  .to { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .min { text-align:right; font-weight:600; } .min small { display:block; font-weight:400; color:var(--text-3); font-size:.75rem; }
+  .late { color:var(--warn); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .two .dir { padding:4px 10px; }
+  .two .row { grid-template-columns:28px 1fr; gap:8px; font-size:.88rem; }
+  .two .row .min { grid-column:2; text-align:left; display:flex; gap:6px; align-items:baseline; }
+  /* settings */
+  .field { display:flex; flex-direction:column; gap:6px; } .field label { font-size:.85rem; font-weight:600; }
+  .inp { background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:11px 12px; font-size:.95rem; }
+  .card { border:1px solid var(--line); border-radius:16px; padding:14px; display:flex; flex-direction:column; gap:12px; }
+  .card-h { display:flex; justify-content:space-between; align-items:center; font-weight:600; }
+  .card-h small { color:var(--text-2); font-weight:400; display:block; font-size:.78rem; }
+  .drow { display:grid; grid-template-columns:72px 1fr 36px; gap:8px; align-items:center; }
+  .x { color:var(--text-3); font-size:1.2rem; text-align:center; }
+  .help { font-size:.78rem; color:var(--text-2); }
+  .ghost { color:var(--accent); font-weight:600; font-size:.9rem; display:flex; gap:6px; align-items:center; }
+  .ghost.big { border:1.5px dashed var(--line); border-radius:12px; padding:12px; justify-content:center; }
+</style>
+
+<h2>Odjezdy pod počasím</h2>
+<p class="subtitle">Data jsou skutečná z API pro Třebovickou, jen časy jsou ukázkové. Vlevo dvě varianty na mobilu, níž nastavení. Na počítači budou směry vždy vedle sebe.</p>
+
+<div class="wx">
+<div class="grid">
+
+  <div class="pick" data-choice="a" onclick="toggleSelect(this)">
+    <div class="phone">
+      <div class="fade">... počasí výš ...</div>
+      <div class="sec-h">Odjezdy <span>aktualizováno 21:33</span></div>
+      <div class="stop">Třebovická</div>
+      <div class="dir">
+        <h4><i class="ph ph-arrow-right"></i>Poruba</h4>
+        <div class="row"><span class="ln">4</span><span class="to">Martinov</span><span class="min">3 min<small>21:36</small></span></div>
+        <div class="row"><span class="ln">8</span><span class="to">Poruba, Vřesinská</span><span class="min">6 min<small>21:39</small></span></div>
+        <div class="row"><span class="ln">7</span><span class="to">Poruba, Vřesinská</span><span class="min">12 min<small class="late">21:45 +2</small></span></div>
+      </div>
+      <div class="dir">
+        <h4><i class="ph ph-arrow-right"></i>Centrum</h4>
+        <div class="row"><span class="ln">4</span><span class="to">Hranečník</span><span class="min">6 min<small>21:39</small></span></div>
+        <div class="row"><span class="ln">17</span><span class="to">Dubina</span><span class="min">7 min<small>21:40</small></span></div>
+        <div class="row"><span class="ln">8</span><span class="to">Mor. Ostrava, Plynárny</span><span class="min">11 min<small>21:44</small></span></div>
+      </div>
+    </div>
+    <div class="cap"><h3>A) Směry pod sebou</h3><p>Vejde se celý cíl spoje. Druhý směr je na mobilu níž, takže je potřeba trochu scrollovat.</p></div>
+  </div>
+
+  <div class="pick" data-choice="b" onclick="toggleSelect(this)">
+    <div class="phone">
+      <div class="fade">... počasí výš ...</div>
+      <div class="sec-h">Odjezdy <span>aktualizováno 21:33</span></div>
+      <div class="stop">Třebovická</div>
+      <div class="two">
+        <div class="dir">
+          <h4>Poruba</h4>
+          <div class="row"><span class="ln">4</span><span class="min">3 min<small>21:36</small></span></div>
+          <div class="row"><span class="ln">8</span><span class="min">6 min<small>21:39</small></span></div>
+          <div class="row"><span class="ln">7</span><span class="min">12 min<small class="late">+2</small></span></div>
+        </div>
+        <div class="dir">
+          <h4>Centrum</h4>
+          <div class="row"><span class="ln">4</span><span class="min">6 min<small>21:39</small></span></div>
+          <div class="row"><span class="ln">17</span><span class="min">7 min<small>21:40</small></span></div>
+          <div class="row"><span class="ln">8</span><span class="min">11 min<small>21:44</small></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="cap"><h3>B) Směry vedle sebe jako na tabuli</h3><p>Oba směry najednou bez scrollování, ale bez cíle spoje: jen linka, minuty a čas.</p></div>
+  </div>
+
+  <div>
+    <div class="phone">
+      <div class="sec-h" style="font-size:1rem">Odjezdy <span>v nastavení</span></div>
+      <div class="card">
+        <div class="card-h"><div>Třebovická<small>kód Z50146</small></div><i class="ph ph-trash x"></i></div>
+        <div class="field"><label>Kód zastávky</label><div class="inp">Z50146</div></div>
+        <div class="field"><label>Směry</label>
+          <div class="drow"><div class="inp">1</div><div class="inp">Poruba</div><i class="ph ph-x x"></i></div>
+          <div class="drow"><div class="inp">2</div><div class="inp">Centrum</div><i class="ph ph-x x"></i></div>
+          <span class="help">Vlevo číslo nástupiště (víc čísel odděl čárkou), vpravo název směru.</span>
+        </div>
+        <span class="ghost"><i class="ph ph-plus"></i>Přidat směr</span>
+      </div>
+      <span class="ghost big"><i class="ph ph-plus"></i>Přidat zastávku</span>
+    </div>
+    <div class="cap"><h3>Nastavení</h3><p>Název zastávky se doplní sám z API podle kódu.</p></div>
+  </div>
+
+</div>
+</div>
