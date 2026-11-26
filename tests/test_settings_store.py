@@ -1,8 +1,10 @@
+import json
 from datetime import time
 
-from app.models import Settings
-from app.settings_store import load_settings, parse_settings_form, save_settings
-from tests.factories import PRAHA, VALID
+from app.models import Direction, Settings, Stop
+from app.settings_store import (load_settings, parse_settings_form, save_settings, stops_form_values,
+                                stops_to_values)
+from tests.factories import PRAHA, STOP_FORM, TREB, VALID
 
 
 def test_roundtrip(tmp_path):
@@ -57,3 +59,49 @@ def test_unknown_timezone_in_file_gives_defaults(tmp_path):
     save_settings(path, Settings(location=PRAHA))
     path.write_text(path.read_text().replace("Europe/Prague", "Mars/Base"))
     assert load_settings(path) == Settings()
+
+
+def test_roundtrip_with_stops(tmp_path):
+    s = Settings(location=PRAHA, stops=(TREB,))
+    save_settings(tmp_path / "s.json", s)
+    assert load_settings(tmp_path / "s.json") == s
+
+
+def test_old_settings_file_without_stops(tmp_path):
+    path = tmp_path / "s.json"
+    save_settings(path, Settings(location=PRAHA, prob_threshold=40))
+    data = json.loads(path.read_text())
+    data.pop("stops", None)
+    path.write_text(json.dumps(data))
+    assert load_settings(path) == Settings(location=PRAHA, prob_threshold=40)
+
+
+def test_form_with_stops():
+    s, errors = parse_settings_form({**VALID, **STOP_FORM})
+    assert errors == {} and s.stops == (TREB,)
+
+
+def test_form_stops_gaps_and_empty_rows():
+    form = {**VALID, "stop-7-code": "Z2", "stop-7-dir-3-platforms": "3", "stop-7-dir-3-name": "B",
+            "stop-2-code": "Z1", "stop-2-dir-9-platforms": "1, 4", "stop-2-dir-9-name": "A",
+            "stop-2-dir-10-platforms": "", "stop-2-dir-10-name": "",
+            "stop-5-code": "", "stop-5-dir-0-platforms": "", "stop-5-dir-0-name": ""}
+    s, errors = parse_settings_form(form)
+    assert errors == {}
+    assert s.stops == (Stop("Z1", (Direction("A", ("1", "4")),)), Stop("Z2", (Direction("B", ("3",)),)))
+
+
+def test_stop_validation_messages():
+    _, e = parse_settings_form({**VALID, **STOP_FORM, "stop-0-code": "Z 50"})
+    assert e["stop-0-code"] == "Zadej kód zastávky, třeba Z50146."
+    _, e = parse_settings_form({**VALID, **STOP_FORM, "stop-0-dir-0-platforms": "1;2"})
+    assert e["stop-0-dir-0-platforms"] == "Zadej čísla nástupišť oddělená čárkou."
+    _, e = parse_settings_form({**VALID, **STOP_FORM, "stop-0-dir-1-name": " "})
+    assert e["stop-0-dir-1-name"] == "Zadej název směru."
+    _, e = parse_settings_form({**VALID, "stop-0-code": "Z50146"})
+    assert e["stop-0-dirs"] == "Přidej aspoň jeden směr."
+
+
+def test_stops_form_values_roundtrip():
+    assert stops_to_values((TREB,))[0]["directions"][1] == {"key": "1", "platforms": "2", "name": "Centrum"}
+    assert stops_form_values(STOP_FORM) == stops_to_values((TREB,))

@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from app.models import Location
+from app.models import Direction, Location, Stop
 
 PRAHA = Location("Praha", "Hlavní město Praha", "Česko", 50.088, 14.4208, "Europe/Prague")
 
@@ -69,3 +69,7 @@ def raw_forecast(
 VALID = {"city_name": "Praha", "city_admin1": "Hlavní město Praha", "city_country": "Česko",
          "city_latitude": "50.088", "city_longitude": "14.4208", "city_timezone": "Europe/Prague",
          "watch_hour": "17", "watch_minute": "0", "prob_threshold": "50", "mm_threshold": "0.3"}
+
+TREB = Stop("Z50146", (Direction("Poruba", ("1",)), Direction("Centrum", ("2",))))
+STOP_FORM = {"stop-0-code": "Z50146", "stop-0-dir-0-platforms": "1", "stop-0-dir-0-name": "Poruba",
+             "stop-0-dir-1-platforms": "2", "stop-0-dir-1-name": "Centrum"}

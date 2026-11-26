@@ -15,11 +15,24 @@ class Location:
 
 
 @dataclass(frozen=True)
+class Direction:
+    name: str
+    platforms: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class Stop:
+    code: str  # DPO stop group code, e.g. "Z50146"
+    directions: tuple[Direction, ...]
+
+
+@dataclass(frozen=True)
 class Settings:
     location: Location | None = None
     watch_until: time = time(17, 0)
     prob_threshold: int = 50
     mm_threshold: float = 0.3
+    stops: tuple[Stop, ...] = ()
 
 
 @dataclass(frozen=True)
