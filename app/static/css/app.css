@@ -71,6 +71,7 @@ a { color: inherit; }
 .top { display: flex; justify-content: space-between; align-items: flex-start; }
 .top__city { font-weight: 600; font-size: 1.05rem; }
 .top__date { color: var(--text-2); font-size: 0.875rem; }
+.top__nameday { color: var(--text-3); font-size: 0.8rem; margin-top: 1px; }
 .icon-btn {
   display: inline-flex; align-items: center; justify-content: center;
   width: 44px; height: 44px; margin: -8px -10px 0 0;

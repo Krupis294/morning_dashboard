@@ -10,6 +10,7 @@ from markupsafe import Markup
 from app.czech import format_date_long, format_date_short, format_time
 from app.forecast_cache import ForecastResult
 from app.models import Settings
+from app.namedays import nameday_line
 from app.verdict import Kind, Verdict, evaluate
 from app.weather_codes import describe
 
@@ -43,6 +44,7 @@ class HourTile:
 class DashboardView:
     city: str
     date_label: str
+    nameday: str
     day_tag: str | None
     kind: str
     icon: str
@@ -91,6 +93,7 @@ def build_dashboard_view(settings: Settings, result: ForecastResult, now: dateti
     base = dict(
         city=location.name,
         date_label=format_date_long(local_now.date()),
+        nameday=nameday_line(local_now.date()),
         watch_label=f"do {watch}",
     )
 

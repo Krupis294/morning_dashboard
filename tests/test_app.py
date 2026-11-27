@@ -312,3 +312,7 @@ def test_hanging_feed_does_not_hold_the_page(tmp_path, monkeypatch):
     start = time_mod.monotonic()
     r = c.get("/")
     assert r.status_code == 200 and time_mod.monotonic() - start < 1.5
+
+
+def test_nameday_on_dashboard(client_with_praha):
+    assert '<div class="top__nameday">Svátek má Artur</div>' in client_with_praha.get("/").text

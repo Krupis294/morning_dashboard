@@ -78,3 +78,10 @@ def test_no_data_view():
 def test_stale_cache_not_covering_window_is_no_data():
     v = view_for(at(6, 45), day=datetime(2026, 11, 24).date())
     assert v.kind == "no_data" and v.hours == () and v.max_min is None
+
+
+def test_nameday_under_date():
+    assert view_for(at(6, 45)).nameday == "Svátek má Artur"  # 26. 11.
+    assert view_for(at(20, 10)).nameday == "Svátek má Artur"  # evening mode keeps today's date
+    no_data = build_dashboard_view(Settings(location=PRAHA), ForecastResult(None, None, True), at(6, 45))
+    assert no_data.nameday == "Svátek má Artur"
