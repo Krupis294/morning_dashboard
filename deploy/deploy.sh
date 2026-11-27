@@ -21,4 +21,4 @@ rsync -az --delete --chown=root:root \
 
 ssh "$HOST" "bash $APP_DIR/deploy/remote-setup.sh"
 
-echo "Hotovo: http://${HOST#*@}:8000"
+echo "Hotovo: https://dashboard.lan/ (certifikát pro telefon: http://dashboard.lan/dashboard.crt)"

@@ -9,7 +9,7 @@ Group=pocasi
 WorkingDirectory=/opt/ranni-pocasi
 StateDirectory=ranni-pocasi
 Environment=POCASI_DATA_DIR=/var/lib/ranni-pocasi
-ExecStart=/opt/ranni-pocasi/.venv/bin/uvicorn app.main:create_default_app --factory --host 0.0.0.0 --port 8000
+ExecStart=/opt/ranni-pocasi/.venv/bin/uvicorn app.main:create_default_app --factory --host 127.0.0.1 --port 8000
 Restart=on-failure
 NoNewPrivileges=true
 
