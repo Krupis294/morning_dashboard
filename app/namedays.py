@@ -387,10 +387,15 @@ NAMEDAYS: dict[str, str] = {
 }
 
 
-def nameday_line(day: date) -> str:
-    """E.g. "Svátek má Xenie", "Svátek mají Petr a Pavel", or the holiday itself ("Svátek práce")."""
+def nameday_parts(day: date) -> tuple[str, str]:
+    """("Svátek má", "Xenie"), ("Svátek mají", "Petr a Pavel"), or ("", "Svátek práce") on days without a name."""
     key = day.strftime("%m-%d")
     name = NAMEDAYS[key]
     if key in NOT_NAMES:
-        return name
-    return f"Svátek mají {name}" if " a " in name else f"Svátek má {name}"
+        return "", name
+    return ("Svátek mají" if " a " in name else "Svátek má"), name
+
+
+def nameday_line(day: date) -> str:
+    """E.g. "Svátek má Xenie", "Svátek mají Petr a Pavel", or the holiday itself ("Svátek práce")."""
+    return " ".join(part for part in nameday_parts(day) if part)

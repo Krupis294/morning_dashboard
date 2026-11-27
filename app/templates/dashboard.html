@@ -16,7 +16,11 @@
   <div>
     <div class="top__city">{{ view.city }}</div>
     <div class="top__date">{{ view.date_label }}</div>
-    <div class="top__nameday">{{ view.nameday }}</div>
+    {% set nd_label, nd_name = view.nameday %}
+    <div class="nameday">
+      <span class="nameday__icon" aria-hidden="true"><i class="ph-fill {{ 'ph-gift' if nd_label else 'ph-calendar-star' }}"></i></span>
+      <span>{% if nd_label %}<span class="nameday__label">{{ nd_label }}</span> {% endif %}<b class="nameday__name">{{ nd_name }}</b></span>
+    </div>
   </div>
   <a class="icon-btn" href="/nastaveni" aria-label="Nastavení"><i class="ph ph-gear-six" aria-hidden="true"></i></a>
 </header>

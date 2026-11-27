@@ -315,4 +315,6 @@ def test_hanging_feed_does_not_hold_the_page(tmp_path, monkeypatch):
 
 
 def test_nameday_on_dashboard(client_with_praha):
-    assert '<div class="top__nameday">Svátek má Artur</div>' in client_with_praha.get("/").text
+    text = client_with_praha.get("/").text
+    assert 'class="nameday"' in text and "ph-gift" in text
+    assert '<span class="nameday__label">Svátek má</span> <b class="nameday__name">Artur</b>' in text
