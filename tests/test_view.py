@@ -1,10 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from app.forecast_cache import ForecastResult
-from app.models import Settings
+from app.models import Birthday, Settings
 from app.openmeteo import parse_forecast
-from app.view import build_dashboard_view
+from app.view import BirthdayRow, build_dashboard_view
 from tests.factories import PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, raw_forecast
 
 TZ = ZoneInfo("Europe/Prague")
@@ -14,9 +14,9 @@ def at(h: int, m: int = 0, day: int = 26) -> datetime:
     return datetime(2026, 11, day, h, m, tzinfo=TZ)
 
 
-def view_for(now, failed=False, fetched_at=None, **forecast_kw):
+def view_for(now, failed=False, fetched_at=None, birthdays=(), **forecast_kw):
     result = ForecastResult(parse_forecast(raw_forecast(**forecast_kw)), fetched_at or now, failed)
-    return build_dashboard_view(Settings(location=PRAHA), result, now)
+    return build_dashboard_view(Settings(location=PRAHA), result, now, birthdays)
 
 
 def test_rain_view():
@@ -85,3 +85,51 @@ def test_nameday_under_date():
     assert view_for(at(20, 10)).nameday == ("Svátek má", "Artur")  # evening mode keeps today's date
     no_data = build_dashboard_view(Settings(location=PRAHA), ForecastResult(None, None, True), at(6, 45))
     assert no_data.nameday == ("Svátek má", "Artur")
+
+
+PETR = Birthday("Petr", 29, 11, 1996)
+JANA = Birthday("Jana", 2, 12, None)
+ARTUR = Birthday("Artur", 26, 11, None)
+
+
+def chip(*birthdays, now=None):
+    return str(view_for(now or at(6, 45), birthdays=birthdays).birthday_chip)
+
+
+def test_chip_single_with_year():
+    assert chip(PETR) == "Za 3 dny slaví <b>Petr</b> 30. narozeniny"
+
+
+def test_chip_single_without_year():
+    assert chip(JANA) == "Za 6 dní slaví <b>Jana</b> narozeniny"
+
+
+def test_chip_today():
+    assert chip(ARTUR) == "Dnes slaví <b>Artur</b> narozeniny"
+
+
+def test_chip_same_day():
+    petr, jana, eva = Birthday("Petr", 27, 11, 1996), Birthday("Jana", 27, 11, None), Birthday("Eva", 27, 11, 2000)
+    assert chip(petr, jana, eva) == "Zítra slaví narozeniny <b>Eva</b> (26), <b>Jana</b> a <b>Petr</b> (30)"
+    assert chip(petr, jana) == "Zítra slaví narozeniny <b>Jana</b> a <b>Petr</b> (30)"
+
+
+def test_chip_escapes_names():
+    assert "&lt;i&gt;Bob&lt;/i&gt; &amp; co" in chip(Birthday("<i>Bob</i> & co", 26, 11, None))
+
+
+def test_no_birthdays():
+    v = view_for(at(6, 45))
+    assert v.birthday_chip is None and v.birthdays == ()
+
+
+def test_birthday_rows():
+    assert view_for(at(6, 45), birthdays=(PETR, ARTUR)).birthdays == (
+        BirthdayRow("čt 26. 11.", "Artur", "narozeniny", "dnes", True),
+        BirthdayRow("ne 29. 11.", "Petr", "30. narozeniny", "za 3 dny", False),
+    )
+
+
+def test_birthdays_use_city_date():
+    # 23:30 UTC is already 29 November in Prague; the forecast has no data then, the chip still shows.
+    assert chip(PETR, now=datetime(2026, 11, 28, 23, 30, tzinfo=timezone.utc)).startswith("Dnes slaví <b>Petr</b>")

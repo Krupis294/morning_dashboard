@@ -317,8 +317,8 @@ def test_hanging_feed_does_not_hold_the_page(tmp_path, monkeypatch):
 
 def test_nameday_on_dashboard(client_with_praha):
     text = client_with_praha.get("/").text
-    assert 'class="nameday"' in text and "ph-gift" in text
-    assert '<span class="nameday__label">Svátek má</span> <b class="nameday__name">Artur</b>' in text
+    assert 'class="chip"' in text and "ph-gift" in text
+    assert '<span class="chip__label">Svátek má</span> <b class="chip__name">Artur</b>' in text
 
 
 PETR = Birthday("Petr", 29, 11, 1996)
@@ -354,3 +354,23 @@ def test_birthdays_post_error_keeps_input_and_file(client, tmp_path):
     assert r.status_code == 400
     assert "Vyber platný den a měsíc." in r.text and 'value="Eva"' in r.text
     assert load_birthdays(path) == (PETR,)
+
+
+def test_dashboard_birthday_chip_and_dialog(tmp_path):
+    save_birthdays(tmp_path / "birthdays.json", [PETR])
+    text = _make(tmp_path, with_city=True).get("/").text
+    assert 'data-dialog="birthdays-dialog"' in text and '<dialog id="birthdays-dialog"' in text
+    assert "ph-cake" in text and "<b>Petr</b>" in text and 'href="/narozeniny"' in text
+    assert "/static/js/dialogs.js" in text
+
+
+def test_dashboard_without_birthdays_offers_link(client_with_praha):
+    text = client_with_praha.get("/").text
+    assert "Přidat narozeniny" in text and 'href="/narozeniny"' in text
+    assert 'id="birthdays-dialog"' not in text
+
+
+def test_damaged_birthdays_file_keeps_page(tmp_path):
+    (tmp_path / "birthdays.json").write_text("{broken", encoding="utf-8")
+    r = _make(tmp_path, with_city=True).get("/")
+    assert r.status_code == 200 and "Přidat narozeniny" in r.text

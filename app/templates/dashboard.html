@@ -17,9 +17,19 @@
     <div class="top__city">{{ view.city }}</div>
     <div class="top__date">{{ view.date_label }}</div>
     {% set nd_label, nd_name = view.nameday %}
-    <div class="nameday">
-      <span class="nameday__icon" aria-hidden="true"><i class="ph-fill {{ 'ph-gift' if nd_label else 'ph-calendar-star' }}"></i></span>
-      <span>{% if nd_label %}<span class="nameday__label">{{ nd_label }}</span> {% endif %}<b class="nameday__name">{{ nd_name }}</b></span>
+    <div class="chips">
+      <div class="chip">
+        <span class="chip__icon" aria-hidden="true"><i class="ph-fill {{ 'ph-gift' if nd_label else 'ph-calendar-star' }}"></i></span>
+        <span>{% if nd_label %}<span class="chip__label">{{ nd_label }}</span> {% endif %}<b class="chip__name">{{ nd_name }}</b></span>
+      </div>
+      {% if view.birthday_chip %}
+      <button type="button" class="chip chip--birthday" data-dialog="birthdays-dialog">
+        <span class="chip__icon" aria-hidden="true"><i class="ph-fill ph-cake"></i></span>
+        <span>{{ view.birthday_chip }}</span>
+      </button>
+      {% else %}
+      <a class="chip chip--add" href="/narozeniny"><i class="ph ph-plus" aria-hidden="true"></i>Přidat narozeniny</a>
+      {% endif %}
     </div>
   </div>
   <a class="icon-btn" href="/nastaveni" aria-label="Nastavení"><i class="ph ph-gear-six" aria-hidden="true"></i></a>
@@ -65,6 +75,7 @@
 </div>
 {% if departures %}{% include "_departures.html" %}{% endif %}
 {% if news %}{% include "_news.html" %}{% endif %}
+{% include "_day_dialogs.html" %}
 {% endif %}
 {% endblock %}
-{% block scripts %}{% if departures %}<script src="/static/js/departures.js" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if view %}<script src="/static/js/dialogs.js" defer></script>{% endif %}{% if departures %}<script src="/static/js/departures.js" defer></script>{% endif %}{% endblock %}

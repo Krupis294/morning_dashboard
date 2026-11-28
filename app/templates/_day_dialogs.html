@@ -1,0 +1,20 @@
+{% if view.birthdays %}
+<dialog id="birthdays-dialog" class="sheet" aria-labelledby="birthdays-title">
+  <div class="sheet__body">
+    <div class="sheet__head">
+      <h2 id="birthdays-title" class="sheet__title">Narozeniny</h2>
+      <button type="button" class="icon-btn icon-btn--small" data-close aria-label="Zavřít"><i class="ph ph-x" aria-hidden="true"></i></button>
+    </div>
+    <ol class="sheet__list">
+      {% for b in view.birthdays %}
+      <li class="sheet__row{% if b.is_today %} sheet__row--today{% endif %}">
+        <span class="sheet__date">{{ b.date_label }}</span>
+        <span class="sheet__main"><b>{{ b.name }}</b><small>{{ b.what }}</small></span>
+        <span class="sheet__when">{{ b.when }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    <a class="link-btn" href="/narozeniny">Upravit seznam<i class="ph ph-arrow-right" aria-hidden="true"></i></a>
+  </div>
+</dialog>
+{% endif %}

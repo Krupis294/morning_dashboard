@@ -7,9 +7,10 @@ from zoneinfo import ZoneInfo
 
 from markupsafe import Markup
 
-from app.czech import format_date_long, format_date_short, format_time
+from app.birthdays import Upcoming, upcoming
+from app.czech import format_date_compact, format_date_long, format_date_short, format_time, in_days
 from app.forecast_cache import ForecastResult
-from app.models import Settings
+from app.models import Birthday, Settings
 from app.namedays import nameday_parts
 from app.verdict import Kind, Verdict, evaluate
 from app.weather_codes import describe
@@ -41,10 +42,21 @@ class HourTile:
 
 
 @dataclass(frozen=True)
+class BirthdayRow:
+    date_label: str  # "ne 29. 11."
+    name: str
+    what: str  # "30. narozeniny", or "narozeniny" without a year
+    when: str  # "dnes", "zítra", "za 3 dny"
+    is_today: bool
+
+
+@dataclass(frozen=True)
 class DashboardView:
     city: str
     date_label: str
     nameday: tuple[str, str]  # ("Svátek má", "Xenie"); empty label on holidays
+    birthday_chip: Markup | None  # "Zítra slaví <b>Petr</b> 30. narozeniny"; None without birthdays
+    birthdays: tuple[BirthdayRow, ...]  # everyone, the nearest first
     day_tag: str | None
     kind: str
     icon: str
@@ -82,7 +94,33 @@ def _sentence(v: Verdict, watch: str) -> Markup:
     return Markup(text[0].upper() + text[1:])
 
 
-def build_dashboard_view(settings: Settings, result: ForecastResult, now: datetime) -> DashboardView:
+def _what(u: Upcoming) -> str:
+    return f"{u.age}. narozeniny" if u.age is not None else "narozeniny"
+
+
+def _birthday_chip(items: tuple[Upcoming, ...]) -> Markup | None:
+    """Who celebrates next; everyone on that day when there are more of them."""
+    if not items:
+        return None
+    first = [u for u in items if u.days == items[0].days]
+    when = in_days(first[0].days)
+    when = when[0].upper() + when[1:]
+    if len(first) == 1:
+        return Markup("{} slaví <b>{}</b> {}").format(when, first[0].birthday.name, _what(first[0]))
+    people = [Markup("<b>{}</b>").format(u.birthday.name) + (f" ({u.age})" if u.age is not None else "")
+              for u in first]
+    return Markup("{} slaví narozeniny ").format(when) + Markup(", ").join(people[:-1]) + Markup(" a ") + people[-1]
+
+
+def _birthday_rows(items: tuple[Upcoming, ...]) -> tuple[BirthdayRow, ...]:
+    return tuple(
+        BirthdayRow(format_date_compact(u.on), u.birthday.name, _what(u), in_days(u.days), u.days == 0)
+        for u in items
+    )
+
+
+def build_dashboard_view(settings: Settings, result: ForecastResult, now: datetime,
+                         birthdays: tuple[Birthday, ...] = ()) -> DashboardView:
     location = settings.location
     tz = ZoneInfo(location.timezone)
     local_now = now.astimezone(tz)
@@ -90,10 +128,13 @@ def build_dashboard_view(settings: Settings, result: ForecastResult, now: dateti
     forecast = result.forecast
     verdict = evaluate(forecast, settings, now) if forecast else None
 
+    coming = upcoming(birthdays, local_now.date())
     base = dict(
         city=location.name,
         date_label=format_date_long(local_now.date()),
         nameday=nameday_parts(local_now.date()),
+        birthday_chip=_birthday_chip(coming),
+        birthdays=_birthday_rows(coming),
         watch_label=f"do {watch}",
     )
 

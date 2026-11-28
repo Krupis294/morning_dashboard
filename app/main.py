@@ -132,7 +132,7 @@ def create_app(
             if settings.show_news and news_fetch is not None:
                 pending_news = background.submit(get_news, news_path, news_fetch, now)
             result = get_forecast(settings.location, cache_path, client.forecast, now)
-            view = build_dashboard_view(settings, result, now)
+            view = build_dashboard_view(settings, result, now, load_birthdays(birthdays_path))
             deps = pending.result()
             if pending_news is not None:
                 try:
