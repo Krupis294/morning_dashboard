@@ -394,7 +394,7 @@ button.icon-btn { border: 0; background: transparent; cursor: pointer; font: inh
   display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
   padding: 4px 0;
   border: 0; background: transparent; cursor: pointer;
-  color: var(--accent); font: inherit; font-size: 0.9rem; font-weight: 600;
+  color: var(--accent); font: inherit; font-size: 0.9rem; font-weight: 600; text-decoration: none;
 }
 .link-btn--box {
   align-self: stretch; justify-content: center;
@@ -407,7 +407,9 @@ button.icon-btn { border: 0; background: transparent; cursor: pointer; font: inh
 .bday-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .bday-row:first-child { padding-top: 0; }
 .bday-rows + .link-btn { margin-top: 12px; }
-.bday-row__fields { display: grid; grid-template-columns: 76px minmax(0, 1fr) 84px 36px; gap: 8px; align-items: center; }
+.bday-row__fields { display: grid; grid-template-columns: 74px minmax(0, 1fr) 68px 36px; gap: 8px; align-items: center; }
+.bday-row__fields .input { padding: 0 10px; gap: 6px; }
+.bday-row__fields .input.input--plain { padding: 12px; }
 .bday-row__name { grid-column: 1 / -1; }
 
 /* ---------- news ---------- */
