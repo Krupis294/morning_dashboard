@@ -69,13 +69,13 @@ def _from_json(raw) -> Birthday | None:
     name, day, month, year = raw.get("name"), raw.get("day"), raw.get("month"), raw.get("year")
     if not (isinstance(name, str) and name.strip() and _is_int(day) and _is_int(month)):
         return None
-    if year is not None and not (_is_int(year) and 1900 <= year <= 9999):
+    if year is not None and not (_is_int(year) and 1900 <= year < 9999):  # the next birthday needs year + 1
         return None
     try:
         date(2000, month, day)  # a leap year, so 29 February passes
         if year is not None:
             date(year, month, day)
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
     return Birthday(name=name.strip(), day=day, month=month, year=year)
 
@@ -85,7 +85,7 @@ def load_birthdays(path: Path) -> tuple[Birthday, ...]:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return ()
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RecursionError) as exc:
         log.warning("Cannot read %s: %s", path, exc)
         return ()
     if not isinstance(data, list):

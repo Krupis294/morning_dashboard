@@ -80,8 +80,16 @@ def test_bad_entries_are_skipped(tmp_path):
         {"name": "Pravda", "day": 5, "month": 5, "year": True},
         "junk",
         {"name": "Ola", "day": 5, "month": 5},
+        {"name": "Placeholder", "day": 1, "month": 1, "year": 9999},  # would need a year 10000 to celebrate
+        {"name": "Huge", "day": 10 ** 20, "month": 1, "year": None},
     ]), encoding="utf-8")
     assert load_birthdays(path) == (PETR, Birthday("Ola", 5, 5, None))
+
+
+def test_deeply_nested_file_is_empty(tmp_path):
+    path = tmp_path / "birthdays.json"
+    path.write_text("[" * 100_000 + "]" * 100_000, encoding="utf-8")
+    assert load_birthdays(path) == ()
 
 
 def form(*rows: tuple[str, str, str, str]) -> dict[str, str]:
