@@ -70,3 +70,11 @@ class Forecast:
     current: CurrentWeather
     hours: tuple[HourForecast, ...]
     days: tuple[DayForecast, ...]
+
+
+@dataclass(frozen=True)
+class Birthday:
+    name: str
+    day: int
+    month: int
+    year: int | None  # None when the user left the year out
