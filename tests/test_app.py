@@ -380,3 +380,14 @@ def test_nameday_dialog(client_with_praha):
     text = client_with_praha.get("/").text
     assert 'data-dialog="namedays-dialog"' in text and '<dialog id="namedays-dialog"' in text
     assert "Xenie" in text  # 27. 11.
+
+
+def test_settings_links_birthdays(client):
+    text = client.get("/nastaveni").text
+    assert 'href="/narozeniny"' in text and "zatím nikdo" in text
+
+
+def test_settings_shows_birthday_count(client, tmp_path):
+    save_birthdays(tmp_path / "birthdays.json", [PETR, JANA])
+    assert "2 lidé" in client.get("/nastaveni").text
+    assert "2 lidé" in client.post("/nastaveni", data={**VALID, "watch_hour": "99"}).text

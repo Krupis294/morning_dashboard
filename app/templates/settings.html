@@ -120,6 +120,12 @@
     </label>
   </section>
 
+  <section class="field" aria-labelledby="bdays-title">
+    <h2 id="bdays-title" class="field__label">Narozeniny</h2>
+    <a class="link-btn" href="/narozeniny"><i class="ph ph-cake" aria-hidden="true"></i>Upravit narozeniny</a>
+    <p class="help">V seznamu: {{ birthday_count }}</p>
+  </section>
+
   <template id="tpl-stop">{{ stop_card({"key": "__S__", "code": "", "directions": [{"key": "0", "platforms": "", "name": ""}]}, {}, none) }}</template>
   <template id="tpl-dir">{{ direction_row("__S__", {"key": "__D__", "platforms": "", "name": ""}, {}) }}</template>
 

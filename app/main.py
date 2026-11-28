@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.birthdays import (birthdays_form_values, birthdays_to_values, load_birthdays, parse_birthdays_form,
                            save_birthdays)
-from app.czech import MONTHS_NOMINATIVE
+from app.czech import MONTHS_NOMINATIVE, people_count
 from app.departures import DepartureService, DeparturesView, build_departures_view
 from app.dpo import DpoClient
 from app.forecast_cache import get_forecast
@@ -100,7 +100,8 @@ def create_app(
             request, "settings.html",
             {"values": values, "errors": errors, "city_fields": _CITY_FIELDS,
              "hour_selected": hour, "minute_selected": minute, "minutes": sorted(minutes),
-             "stops": stops, "stop_names": stop_names},
+             "stops": stops, "stop_names": stop_names,
+             "birthday_count": people_count(len(load_birthdays(birthdays_path)))},
             status_code=status,
         )
 

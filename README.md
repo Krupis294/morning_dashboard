@@ -13,7 +13,7 @@ python -m venv .venv
 POCASI_DATA_DIR=./data .venv/bin/uvicorn app.main:create_default_app --factory --reload --port 8000
 ```
 
-Stránka běží na <http://localhost:8000>. Nastavení a poslední stažená předpověď se ukládají do `./data`.
+Stránka běží na <http://localhost:8000>. Nastavení, narozeniny a poslední stažená předpověď se ukládají do `./data`.
 
 Verze knihoven jsou připnuté v `constraints.txt`, aby kontejner dostal stejné verze, jaké prošly testy. Po povýšení knihoven ve vývojovém prostředí soubor obnov příkazem `.venv/bin/pip freeze > constraints.txt`.
 
@@ -51,7 +51,7 @@ Stránka pak běží na <https://dashboard.lan/> (v routeru je DNS záznam `dash
 
 ## Provoz
 
-- Data (nastavení a poslední předpověď): `/var/lib/ranni-pocasi`
+- Data (nastavení, narozeniny a poslední předpověď): `/var/lib/ranni-pocasi`
 - Logy: `journalctl -u ranni-pocasi -f`, nginx: `journalctl -u nginx`
 - Restart: `systemctl restart ranni-pocasi`
 - Stránka je bez přihlášení, takže ji nevystavuj mimo domácí síť.
