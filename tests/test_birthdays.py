@@ -1,3 +1,4 @@
+import fcntl
 import json
 import logging
 import re
@@ -5,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from app.birthdays import (ERR_DATE, ERR_FUTURE, ERR_NAME, birthdays_form_values, birthdays_to_values, load_birthdays,
+from app.birthdays import (ERR_DATE, ERR_FUTURE, ERR_NAME, birthdays_form_values, birthdays_lock, birthdays_to_values, load_birthdays,
                            next_occurrence, parse_birthdays_form, save_birthdays, upcoming)
 from app.models import Birthday
 
@@ -190,3 +191,13 @@ def test_parse_keeps_row_ids():
 
 def test_blanked_row_with_id_is_deleted():
     assert parse_birthdays_form({"bday-0-id": "aaaaaaaa", **form(("", "", "", ""))}, TODAY) == ((), {})
+
+
+def test_lock_excludes_others(tmp_path):
+    path = tmp_path / "birthdays.json"
+    with birthdays_lock(path):
+        with open(tmp_path / "birthdays.json.lock", "a") as other:
+            with pytest.raises(BlockingIOError):
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with open(tmp_path / "birthdays.json.lock", "a") as other:
+        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)  # free again

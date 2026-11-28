@@ -15,8 +15,9 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from app.birthdays import (birthdays_form_values, birthdays_to_values, load_birthdays, parse_birthdays_form,
-                           save_birthdays)
+from app.birthday_merge import CONFLICT_MESSAGE, Merged, base_json, merge, parse_base
+from app.birthdays import (birthdays_form_values, birthdays_lock, birthdays_to_values, load_birthdays,
+                           parse_birthdays_form, save_birthdays)
 from app.czech import MONTHS_NOMINATIVE, people_count
 from app.departures import DepartureService, DeparturesView, build_departures_view
 from app.dpo import DpoClient
@@ -105,12 +106,14 @@ def create_app(
             status_code=status,
         )
 
-    def render_birthdays(request: Request, rows: list[dict], errors: dict, status: int = 200):
+    def render_birthdays(request: Request, rows: list[dict], errors: dict, base: str, notice: str | None = None,
+                         status: int = 200):
         # Always one empty row at the end, so a person can be added even without JavaScript.
         next_key = max((int(r["key"]) for r in rows), default=-1) + 1
         rows = [*rows, {"key": str(next_key), "id": "", "name": "", "day": "", "month": "", "year": ""}]
         return templates.TemplateResponse(
-            request, "birthdays.html", {"rows": rows, "errors": errors, "months": MONTHS_NOMINATIVE},
+            request, "birthdays.html",
+            {"rows": rows, "errors": errors, "months": MONTHS_NOMINATIVE, "base": base, "notice": notice},
             status_code=status,
         )
 
@@ -174,15 +177,26 @@ def create_app(
 
     @app.get("/narozeniny", response_class=HTMLResponse)
     def birthdays_page(request: Request):
-        return render_birthdays(request, birthdays_to_values(load_birthdays(birthdays_path)), {})
+        items = load_birthdays(birthdays_path)
+        return render_birthdays(request, birthdays_to_values(items), {}, base_json(items))
 
     @app.post("/narozeniny", response_class=HTMLResponse)
     async def birthdays_save(request: Request):
         form = {k: v for k, v in (await request.form()).items() if isinstance(v, str)}
         items, errors = parse_birthdays_form(form, _today(load_settings(settings_path), clock()))
         if errors:
-            return render_birthdays(request, birthdays_form_values(form), errors, status=400)
-        save_birthdays(birthdays_path, items)
+            # Keep the original base: the merge must still be against what this person first saw.
+            return render_birthdays(request, birthdays_form_values(form), errors, form.get("base", ""), status=400)
+        with birthdays_lock(birthdays_path):
+            theirs = load_birthdays(birthdays_path)
+            base = parse_base(form.get("base"))
+            # Without a base (a page opened before merging existed) the whole list is saved, as before.
+            merged = Merged(items, (None,) * len(items)) if base is None else merge(base, items, theirs)
+            if not merged.has_conflicts:
+                save_birthdays(birthdays_path, merged.items)
+        if merged.has_conflicts:
+            rows = [{**row, "note": note} for row, note in zip(birthdays_to_values(merged.items), merged.notes)]
+            return render_birthdays(request, rows, {}, base_json(theirs), CONFLICT_MESSAGE, status=409)
         return RedirectResponse("/", status_code=303)
 
     @app.get("/api/mesta")

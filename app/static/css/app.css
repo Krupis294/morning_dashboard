@@ -410,6 +410,9 @@ button.icon-btn { border: 0; background: transparent; cursor: pointer; font: inh
 .bday-row__fields .input { padding: 0 10px; gap: 6px; }
 .bday-row__fields .input.input--plain { padding: 12px; }
 .bday-row__name { grid-column: 1 / -1; }
+.bday-row--conflict { border-left: 3px solid var(--warn); padding-left: 10px; }
+.notice { color: var(--warn); font-size: 0.88rem; font-weight: 500; line-height: 1.4; }
+.notice--row { font-size: 0.82rem; }
 
 /* ---------- news ---------- */
 .news { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }

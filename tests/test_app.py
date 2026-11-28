@@ -1,4 +1,7 @@
+import html
+import json
 import logging
+import re
 import time as time_mod
 from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -397,3 +400,84 @@ def test_settings_shows_birthday_count(client, tmp_path):
 def test_birthdays_page_has_row_ids(client, tmp_path):
     save_birthdays(tmp_path / "birthdays.json", [Birthday("Petr", 29, 11, 1996, "aaaaaaaa")])
     assert 'name="bday-0-id" value="aaaaaaaa"' in client.get("/narozeniny").text
+
+
+def base_of(text: str) -> str:
+    return html.unescape(re.search(r'name="base" value="([^"]*)"', text)[1])
+
+
+def bday_form(rows: list[tuple[str, str, str, str, str]], base: str | None) -> dict[str, str]:
+    data = {} if base is None else {"base": base}
+    for i, (id_, name, day, month, year) in enumerate(rows):
+        data.update({f"bday-{i}-id": id_, f"bday-{i}-name": name, f"bday-{i}-day": day,
+                     f"bday-{i}-month": month, f"bday-{i}-year": year})
+    return data
+
+
+def petr_row(base: str, **changes) -> tuple[str, str, str, str, str]:
+    [petr] = json.loads(base)
+    row = {"name": "Petr", "day": "29", "month": "11", "year": "1996", **changes}
+    return (petr["id"], row["name"], row["day"], row["month"], row["year"])
+
+
+def test_concurrent_adds_both_kept(client, tmp_path):
+    path = tmp_path / "birthdays.json"
+    path.write_text(json.dumps([{"name": "Petr", "day": 29, "month": 11, "year": 1996}]), encoding="utf-8")  # no ids
+    base_a, base_b = base_of(client.get("/narozeniny").text), base_of(client.get("/narozeniny").text)
+    assert base_a == base_b
+    eva, jan = ("", "Eva", "1", "1", ""), ("", "Jan", "24", "6", "")
+    a = client.post("/narozeniny", data=bday_form([petr_row(base_a), eva], base_a), follow_redirects=False)
+    b = client.post("/narozeniny", data=bday_form([petr_row(base_b), jan], base_b), follow_redirects=False)
+    assert (a.status_code, b.status_code) == (303, 303)
+    assert [x.name for x in load_birthdays(path)] == ["Eva", "Jan", "Petr"]
+
+
+def test_delete_and_add_at_once(client, tmp_path):
+    path = tmp_path / "birthdays.json"
+    save_birthdays(path, [PETR])
+    base = base_of(client.get("/narozeniny").text)
+    client.post("/narozeniny", data=bday_form([], base))  # A deletes Petr
+    client.post("/narozeniny", data=bday_form([petr_row(base), ("", "Jan", "24", "6", "")], base))  # B adds Jan
+    assert [x.name for x in load_birthdays(path)] == ["Jan"]
+
+
+def _conflict(client, path):
+    save_birthdays(path, [PETR])
+    base = base_of(client.get("/narozeniny").text)
+    client.post("/narozeniny", data=bday_form([petr_row(base, name="Petr Novák")], base))  # the other person
+    return client.post("/narozeniny", data=bday_form([petr_row(base, year="1997")], base))  # me
+
+
+def test_conflict_shows_409_and_keeps_file(client, tmp_path):
+    path = tmp_path / "birthdays.json"
+    r = _conflict(client, path)
+    assert r.status_code == 409
+    assert "Mezitím seznam upravil někdo jiný. Zkontroluj označené řádky a ulož znovu." in r.text
+    assert "Mezitím ho někdo změnil na: Petr Novák, 29. 11. 1996." in r.text
+    assert 'value="1997"' in r.text
+    assert [(x.name, x.year) for x in load_birthdays(path)] == [("Petr Novák", 1996)]
+    assert json.loads(base_of(r.text)) == json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_resave_after_conflict_saves_mine(client, tmp_path):
+    path = tmp_path / "birthdays.json"
+    r = _conflict(client, path)
+    base = base_of(r.text)
+    again = client.post("/narozeniny", data=bday_form([petr_row(base, year="1997")], base), follow_redirects=False)
+    assert again.status_code == 303
+    assert [(x.name, x.year) for x in load_birthdays(path)] == [("Petr", 1997)]
+
+
+def test_missing_base_overwrites_like_before(client, tmp_path):
+    path = tmp_path / "birthdays.json"
+    save_birthdays(path, [PETR, JANA])
+    r = client.post("/narozeniny", data=bday_form([("", "Eva", "1", "1", "")], None), follow_redirects=False)
+    assert r.status_code == 303 and [x.name for x in load_birthdays(path)] == ["Eva"]
+
+
+def test_error_keeps_base(client, tmp_path):
+    save_birthdays(tmp_path / "birthdays.json", [PETR])
+    base = base_of(client.get("/narozeniny").text)
+    save_birthdays(tmp_path / "birthdays.json", [PETR, JANA])  # someone saves meanwhile
+    r = client.post("/narozeniny", data=bday_form([("", "Eva", "31", "4", "")], base))
+    assert r.status_code == 400 and base_of(r.text) == base

@@ -1,6 +1,7 @@
 """The user's birthday list (one JSON file on the server) and who celebrates next."""
 
 import calendar
+import fcntl
 import hashlib
 import json
 import logging
@@ -8,7 +9,8 @@ import os
 import re
 import secrets
 import tempfile
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -152,6 +154,18 @@ def save_birthdays(path: Path, items: Iterable[Birthday]) -> None:
                                      delete=False) as tmp:
         tmp.write(json.dumps(data, ensure_ascii=False, indent=2))
     os.replace(tmp.name, path)
+
+
+@contextmanager
+def birthdays_lock(path: Path) -> Iterator[None]:
+    """Hold while reading, merging and writing the list, so saves from any process run one at a time."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_name(path.name + ".lock"), "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def birthdays_form_values(form: Mapping[str, str]) -> list[dict]:

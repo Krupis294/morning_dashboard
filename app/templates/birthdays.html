@@ -9,7 +9,7 @@
 
 {% macro bday_row(r, errors) %}
 {% set prefix = "bday-" ~ r.key %}
-<div class="bday-row" data-bday="{{ r.key }}">
+<div class="bday-row{% if r.note %} bday-row--conflict{% endif %}" data-bday="{{ r.key }}">
   <input type="hidden" name="{{ prefix }}-id" value="{{ r.id }}">
   <div class="bday-row__fields">
     <input class="input input--plain bday-row__name{% if errors[prefix ~ '-name'] %} input--error{% endif %}"
@@ -32,11 +32,14 @@
            name="{{ prefix }}-year" value="{{ r.year }}" inputmode="numeric" maxlength="4" placeholder="Rok" aria-label="Rok narození">
     <button type="button" class="icon-btn icon-btn--small" data-remove="bday" aria-label="Odebrat"><i class="ph ph-x" aria-hidden="true"></i></button>
   </div>
+  {% if r.note %}<p class="notice notice--row">{{ r.note }}</p>{% endif %}
   {% for field in ("name", "date", "year") %}{% if errors[prefix ~ '-' ~ field] %}<p class="error">{{ errors[prefix ~ '-' ~ field] }}</p>{% endif %}{% endfor %}
 </div>
 {% endmacro %}
 
 <form class="settings bday-editor" method="post" action="/narozeniny" novalidate>
+  <input type="hidden" name="base" value="{{ base }}">
+  {% if notice %}<p class="notice" role="alert">{{ notice }}</p>{% endif %}
   <div class="field">
     <div class="bday-rows">
       {% for r in rows %}{{ bday_row(r, errors) }}{% endfor %}
