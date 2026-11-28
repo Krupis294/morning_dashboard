@@ -11,7 +11,7 @@ from app.birthdays import Upcoming, upcoming
 from app.czech import format_date_compact, format_date_long, format_date_short, format_time, in_days
 from app.forecast_cache import ForecastResult
 from app.models import Birthday, Settings
-from app.namedays import nameday_parts
+from app.namedays import nameday_parts, upcoming_namedays
 from app.verdict import Kind, Verdict, evaluate
 from app.weather_codes import describe
 
@@ -51,12 +51,22 @@ class BirthdayRow:
 
 
 @dataclass(frozen=True)
+class NamedayRow:
+    when: str  # "dnes", "zítra" or ""
+    date_label: str  # "čt 26. 11."
+    name: str
+    is_name: bool  # False on holidays such as Boží hod vánoční
+    is_today: bool
+
+
+@dataclass(frozen=True)
 class DashboardView:
     city: str
     date_label: str
     nameday: tuple[str, str]  # ("Svátek má", "Xenie"); empty label on holidays
     birthday_chip: Markup | None  # "Zítra slaví <b>Petr</b> 30. narozeniny"; None without birthdays
     birthdays: tuple[BirthdayRow, ...]  # everyone, the nearest first
+    namedays: tuple[NamedayRow, ...]  # today and the next 29 days
     day_tag: str | None
     kind: str
     icon: str
@@ -135,6 +145,10 @@ def build_dashboard_view(settings: Settings, result: ForecastResult, now: dateti
         nameday=nameday_parts(local_now.date()),
         birthday_chip=_birthday_chip(coming),
         birthdays=_birthday_rows(coming),
+        namedays=tuple(
+            NamedayRow(in_days(i) if i < 2 else "", format_date_compact(e.day), e.name, e.is_name, i == 0)
+            for i, e in enumerate(upcoming_namedays(local_now.date()))
+        ),
         watch_label=f"do {watch}",
     )
 

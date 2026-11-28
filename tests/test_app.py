@@ -374,3 +374,9 @@ def test_damaged_birthdays_file_keeps_page(tmp_path):
     (tmp_path / "birthdays.json").write_text("{broken", encoding="utf-8")
     r = _make(tmp_path, with_city=True).get("/")
     assert r.status_code == 200 and "Přidat narozeniny" in r.text
+
+
+def test_nameday_dialog(client_with_praha):
+    text = client_with_praha.get("/").text
+    assert 'data-dialog="namedays-dialog"' in text and '<dialog id="namedays-dialog"' in text
+    assert "Xenie" in text  # 27. 11.

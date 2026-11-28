@@ -1,3 +1,20 @@
+<dialog id="namedays-dialog" class="sheet" aria-labelledby="namedays-title">
+  <div class="sheet__body">
+    <div class="sheet__head">
+      <h2 id="namedays-title" class="sheet__title">Svátky</h2>
+      <button type="button" class="icon-btn icon-btn--small" data-close aria-label="Zavřít"><i class="ph ph-x" aria-hidden="true"></i></button>
+    </div>
+    <ol class="sheet__list">
+      {% for n in view.namedays %}
+      <li class="sheet__row sheet__row--nameday{% if n.is_today %} sheet__row--today{% endif %}{% if not n.is_name %} sheet__row--holiday{% endif %}">
+        <span class="sheet__when">{{ n.when }}</span>
+        <span class="sheet__date">{{ n.date_label }}</span>
+        <span class="sheet__main">{% if n.is_name %}<b>{{ n.name }}</b>{% else %}{{ n.name }}{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</dialog>
 {% if view.birthdays %}
 <dialog id="birthdays-dialog" class="sheet" aria-labelledby="birthdays-title">
   <div class="sheet__body">

@@ -18,10 +18,10 @@
     <div class="top__date">{{ view.date_label }}</div>
     {% set nd_label, nd_name = view.nameday %}
     <div class="chips">
-      <div class="chip">
+      <button type="button" class="chip" data-dialog="namedays-dialog">
         <span class="chip__icon" aria-hidden="true"><i class="ph-fill {{ 'ph-gift' if nd_label else 'ph-calendar-star' }}"></i></span>
         <span>{% if nd_label %}<span class="chip__label">{{ nd_label }}</span> {% endif %}<b class="chip__name">{{ nd_name }}</b></span>
-      </div>
+      </button>
       {% if view.birthday_chip %}
       <button type="button" class="chip chip--birthday" data-dialog="birthdays-dialog">
         <span class="chip__icon" aria-hidden="true"><i class="ph-fill ph-cake"></i></span>

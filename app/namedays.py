@@ -4,7 +4,8 @@ Same every year, so it ships with the app instead of being fetched at runtime.
 Generated once from svatkyapi.cz on 2026-11-27.
 """
 
-from datetime import date
+from dataclasses import dataclass
+from datetime import date, timedelta
 
 # Days whose entry is a holiday or memorial day rather than a name.
 NOT_NAMES = frozenset({
@@ -399,3 +400,20 @@ def nameday_parts(day: date) -> tuple[str, str]:
 def nameday_line(day: date) -> str:
     """E.g. "Svátek má Xenie", "Svátek mají Petr a Pavel", or the holiday itself ("Svátek práce")."""
     return " ".join(part for part in nameday_parts(day) if part)
+
+
+@dataclass(frozen=True)
+class NamedayEntry:
+    day: date
+    name: str
+    is_name: bool  # False on days that carry a holiday instead of a name
+
+
+def upcoming_namedays(today: date, days: int = 30) -> tuple[NamedayEntry, ...]:
+    """Today and the following days, e.g. for a 30-day name-day calendar."""
+    entries = []
+    for offset in range(days):
+        day = today + timedelta(days=offset)
+        key = day.strftime("%m-%d")
+        entries.append(NamedayEntry(day, NAMEDAYS[key], key not in NOT_NAMES))
+    return tuple(entries)

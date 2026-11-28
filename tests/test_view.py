@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from app.forecast_cache import ForecastResult
 from app.models import Birthday, Settings
 from app.openmeteo import parse_forecast
-from app.view import BirthdayRow, build_dashboard_view
+from app.view import BirthdayRow, NamedayRow, build_dashboard_view
 from tests.factories import PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, raw_forecast
 
 TZ = ZoneInfo("Europe/Prague")
@@ -133,3 +133,10 @@ def test_birthday_rows():
 def test_birthdays_use_city_date():
     # 23:30 UTC is already 29 November in Prague; the forecast has no data then, the chip still shows.
     assert chip(PETR, now=datetime(2026, 11, 28, 23, 30, tzinfo=timezone.utc)).startswith("Dnes slaví <b>Petr</b>")
+
+
+def test_nameday_rows():
+    v = view_for(at(6, 45))
+    assert v.namedays[0] == NamedayRow("dnes", "čt 26. 11.", "Artur", True, True)
+    assert (v.namedays[1].when, v.namedays[2].when) == ("zítra", "")
+    assert len(v.namedays) == 30

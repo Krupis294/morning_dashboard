@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from app.namedays import NAMEDAYS, nameday_line, nameday_parts
+from app.namedays import NAMEDAYS, NamedayEntry, nameday_line, nameday_parts, upcoming_namedays
 
 
 def test_every_day_of_a_leap_year_has_an_entry():
@@ -35,3 +35,19 @@ def test_nameday_parts():
     assert nameday_parts(date(2026, 11, 27)) == ("Svátek má", "Xenie")
     assert nameday_parts(date(2026, 6, 29)) == ("Svátek mají", "Petr a Pavel")
     assert nameday_parts(date(2026, 1, 1)) == ("", "Nový rok")
+
+
+def test_upcoming_namedays_cross_the_year():
+    assert upcoming_namedays(date(2026, 12, 30), 3) == (
+        NamedayEntry(date(2026, 12, 30), "David", True),
+        NamedayEntry(date(2026, 12, 31), "Silvestr", True),
+        NamedayEntry(date(2027, 1, 1), "Nový rok", False))
+
+
+def test_upcoming_namedays_default_30_days():
+    days = upcoming_namedays(date(2026, 11, 28))
+    assert len(days) == 30 and days[0].name == "René" and days[-1].day == date(2026, 12, 27)
+
+
+def test_no_leap_day_in_common_year():
+    assert [e.name for e in upcoming_namedays(date(2027, 2, 28), 2)] == ["Lumír", "Bedřich"]
