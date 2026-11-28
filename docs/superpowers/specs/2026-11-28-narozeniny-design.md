@@ -13,7 +13,7 @@ Na Dashboardu vedle čipu se svátkem přibude čip s nejbližšími narozeninam
 - Čip „nejbližší narozeniny“ vedle čipu se svátkem, vždy s tím, kdo slaví nejdřív (dnes počítaje).
 - Okno se seznamem všech narozenin seřazených od nejbližších.
 - Okno u svátku s kalendářem jmen na 30 dní (dnes a 29 dalších dní).
-- Samostatná stránka `/narozeniny` pro správu seznamu, odkaz na ni z Nastavení a z okna s narozeninami.
+- Samostatná stránka `/narozeniny` pro správu seznamu, odkaz na ni jen z Nastavení (a z čipu „Přidat narozeniny“, když je seznam prázdný).
 
 ## Mimo rozsah
 
@@ -87,13 +87,11 @@ Narozeniny                                     ✕
 ne 29. 11.   Petr     30. narozeniny     zítra
 st 2. 12.    Jana     narozeniny      za 4 dny
 so 14. 3.    Eva      41. narozeniny  za 106 dní
-──────────────────────────────────────────────
-Upravit seznam →
 ```
 
 - Všichni ze seznamu, seřazení podle dalšího výskytu. Dnešní řádek je zvýrazněný.
 - Datum s dnem v týdnu, jméno, „N. narozeniny“ nebo „narozeniny“, relativně „dnes / zítra / za N dní“.
-- Odkaz „Upravit seznam“ vede na `/narozeniny`.
+- Bez odkazu na úpravy: seznam se upravuje jen z Nastavení (rozhodnutí uživatele po první verzi).
 
 ### Okno se svátky
 

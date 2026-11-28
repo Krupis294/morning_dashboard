@@ -360,7 +360,8 @@ def test_dashboard_birthday_chip_and_dialog(tmp_path):
     save_birthdays(tmp_path / "birthdays.json", [PETR])
     text = _make(tmp_path, with_city=True).get("/").text
     assert 'data-dialog="birthdays-dialog"' in text and '<dialog id="birthdays-dialog"' in text
-    assert "ph-cake" in text and "<b>Petr</b>" in text and 'href="/narozeniny"' in text
+    assert "ph-cake" in text and "<b>Petr</b>" in text
+    assert "Upravit seznam" not in text and 'href="/narozeniny"' not in text  # the list is edited from settings
     assert "/static/js/dialogs.js" in text
 
 

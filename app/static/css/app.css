@@ -121,7 +121,6 @@ button.chip:focus-visible, .chip--add:focus-visible { outline: 2px solid var(--a
 .sheet__main small { color: var(--text-2); font-size: 0.82rem; }
 .sheet__when { color: var(--text-3); font-size: 0.82rem; white-space: nowrap; }
 .sheet__row--today .sheet__when { color: var(--accent); font-weight: 600; }
-.sheet .link-btn { align-self: flex-start; }
 .sheet__row--nameday { grid-template-columns: 44px 76px minmax(0, 1fr); }
 .sheet__row--holiday .sheet__main { color: var(--text-3); }
 .icon-btn {
