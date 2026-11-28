@@ -2,7 +2,10 @@ import json
 import logging
 from datetime import date
 
-from app.birthdays import load_birthdays, next_occurrence, save_birthdays, upcoming
+import pytest
+
+from app.birthdays import (ERR_DATE, ERR_FUTURE, ERR_NAME, birthdays_form_values, birthdays_to_values, load_birthdays,
+                           next_occurrence, parse_birthdays_form, save_birthdays, upcoming)
 from app.models import Birthday
 
 PETR = Birthday("Petr", 29, 11, 1996)
@@ -79,3 +82,54 @@ def test_bad_entries_are_skipped(tmp_path):
         {"name": "Ola", "day": 5, "month": 5},
     ]), encoding="utf-8")
     assert load_birthdays(path) == (PETR, Birthday("Ola", 5, 5, None))
+
+
+def form(*rows: tuple[str, str, str, str]) -> dict[str, str]:
+    data = {}
+    for i, (name, day, month, year) in enumerate(rows):
+        data.update({f"bday-{i}-name": name, f"bday-{i}-day": day, f"bday-{i}-month": month, f"bday-{i}-year": year})
+    return data
+
+
+def test_parse_valid_rows():
+    assert parse_birthdays_form(form(("Petr", "29", "11", "1996"), (" Jana ", "2", "12", "")), TODAY) == ((PETR, JANA), {})
+
+
+def test_blank_rows_ignored():
+    assert parse_birthdays_form(form(("", "", "", ""), ("  ", "", "", " ")), TODAY) == ((), {})
+
+
+def test_form_values_sorted_numerically():
+    data = {"bday-10-name": "B", "bday-2-name": "A", "bday-2-day": "1"}
+    rows = birthdays_form_values(data)
+    assert [r["key"] for r in rows] == ["2", "10"]
+    assert rows[0] == {"key": "2", "name": "A", "day": "1", "month": "", "year": ""}
+
+
+def test_to_values():
+    assert birthdays_to_values([PETR, JANA]) == [
+        {"key": "0", "name": "Petr", "day": "29", "month": "11", "year": "1996"},
+        {"key": "1", "name": "Jana", "day": "2", "month": "12", "year": ""},
+    ]
+
+
+def test_born_today_is_valid():
+    assert parse_birthdays_form(form(("Mia", "28", "11", "2026")), TODAY) == ((Birthday("Mia", 28, 11, 2026),), {})
+
+
+BAD_YEAR = "Zadej rok od 1900 do 2026, nebo ho nech prázdný."
+
+
+@pytest.mark.parametrize("row, field, message", [
+    (("", "1", "1", ""), "name", ERR_NAME),
+    (("x" * 61, "1", "1", ""), "name", ERR_NAME),
+    (("Eva", "31", "4", ""), "date", ERR_DATE),
+    (("Eva", "", "5", ""), "date", ERR_DATE),
+    (("Eva", "1", "1", "1899"), "year", BAD_YEAR),
+    (("Eva", "1", "1", "abc"), "year", BAD_YEAR),
+    (("Eva", "1", "1", "2027"), "year", BAD_YEAR),
+    (("Eva", "29", "2", "2001"), "date", "Takové datum v roce 2001 nebylo."),
+    (("Eva", "29", "11", "2026"), "year", ERR_FUTURE),
+])
+def test_row_errors(row, field, message):
+    assert parse_birthdays_form(form(row), TODAY) == (None, {f"bday-0-{field}": message})

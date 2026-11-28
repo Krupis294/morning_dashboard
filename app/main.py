@@ -5,8 +5,9 @@ import os
 from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Callable
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import FastAPI, Request
@@ -14,6 +15,9 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from app.birthdays import (birthdays_form_values, birthdays_to_values, load_birthdays, parse_birthdays_form,
+                           save_birthdays)
+from app.czech import MONTHS_NOMINATIVE
 from app.departures import DepartureService, DeparturesView, build_departures_view
 from app.dpo import DpoClient
 from app.forecast_cache import get_forecast
@@ -30,6 +34,7 @@ SEARCH_ERROR = "Hledání teď nefunguje."
 _CITY_FIELDS = ("city_name", "city_admin1", "city_country", "city_latitude", "city_longitude", "city_timezone")
 MINUTE_STEPS = range(0, 60, 5)
 NEWS_WAIT_S = 4.0  # the page never waits longer than this for the news feed
+DEFAULT_TZ = "Europe/Prague"  # for the birthday page before a city is set
 
 
 def _to_int(value: str | None) -> int | None:
@@ -37,6 +42,12 @@ def _to_int(value: str | None) -> int | None:
         return int(value)
     except (TypeError, ValueError):
         return None
+
+
+def _today(settings: Settings, now: datetime) -> date:
+    """Today's date where the user lives."""
+    tz = settings.location.timezone if settings.location else DEFAULT_TZ
+    return now.astimezone(ZoneInfo(tz)).date()
 
 
 def _form_values(settings: Settings) -> dict[str, str]:
@@ -72,6 +83,7 @@ def create_app(
     settings_path = data_dir / "settings.json"
     cache_path = data_dir / "forecast.json"
     news_path = data_dir / "news.json"
+    birthdays_path = data_dir / "birthdays.json"
     background = ThreadPoolExecutor(max_workers=4, thread_name_prefix="page")
 
     def render_settings(request: Request, values: dict, errors: dict, stops: list[dict], status: int = 200):
@@ -89,6 +101,15 @@ def create_app(
             {"values": values, "errors": errors, "city_fields": _CITY_FIELDS,
              "hour_selected": hour, "minute_selected": minute, "minutes": sorted(minutes),
              "stops": stops, "stop_names": stop_names},
+            status_code=status,
+        )
+
+    def render_birthdays(request: Request, rows: list[dict], errors: dict, status: int = 200):
+        # Always one empty row at the end, so a person can be added even without JavaScript.
+        next_key = max((int(r["key"]) for r in rows), default=-1) + 1
+        rows = [*rows, {"key": str(next_key), "name": "", "day": "", "month": "", "year": ""}]
+        return templates.TemplateResponse(
+            request, "birthdays.html", {"rows": rows, "errors": errors, "months": MONTHS_NOMINATIVE},
             status_code=status,
         )
 
@@ -148,6 +169,19 @@ def create_app(
             values = {**dict.fromkeys(_CITY_FIELDS, ""), **form}
             return render_settings(request, values, errors, stops_form_values(form), status=400)
         save_settings(settings_path, settings)
+        return RedirectResponse("/", status_code=303)
+
+    @app.get("/narozeniny", response_class=HTMLResponse)
+    def birthdays_page(request: Request):
+        return render_birthdays(request, birthdays_to_values(load_birthdays(birthdays_path)), {})
+
+    @app.post("/narozeniny", response_class=HTMLResponse)
+    async def birthdays_save(request: Request):
+        form = {k: v for k, v in (await request.form()).items() if isinstance(v, str)}
+        items, errors = parse_birthdays_form(form, _today(load_settings(settings_path), clock()))
+        if errors:
+            return render_birthdays(request, birthdays_form_values(form), errors, status=400)
+        save_birthdays(birthdays_path, items)
         return RedirectResponse("/", status_code=303)
 
     @app.get("/api/mesta")

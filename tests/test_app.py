@@ -6,9 +6,10 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
+from app.birthdays import load_birthdays, save_birthdays
 from app.dpo import StopBoard, Trip
 from app.main import create_app
-from app.models import Settings
+from app.models import Birthday, Settings
 from app.openmeteo import OpenMeteoError
 from app.settings_store import load_settings, save_settings
 from tests.factories import (PRAHA, RAIN_CODES, RAIN_PRECIP, RAIN_PROBS, STOP_FORM, TREB, VALID, raw_forecast, rss,
@@ -111,7 +112,7 @@ def test_city_search_outage(tmp_path, caplog):
 
 
 def test_no_dashes_in_pages(client_with_praha):
-    for path in ("/", "/nastaveni"):
+    for path in ("/", "/nastaveni", "/narozeniny"):
         text = client_with_praha.get(path).text
         assert "—" not in text and "–" not in text
 
@@ -318,3 +319,38 @@ def test_nameday_on_dashboard(client_with_praha):
     text = client_with_praha.get("/").text
     assert 'class="nameday"' in text and "ph-gift" in text
     assert '<span class="nameday__label">Svátek má</span> <b class="nameday__name">Artur</b>' in text
+
+
+PETR = Birthday("Petr", 29, 11, 1996)
+JANA = Birthday("Jana", 2, 12, None)
+BDAY_FORM = {"bday-0-name": "Petr", "bday-0-day": "29", "bday-0-month": "11", "bday-0-year": "1996",
+             "bday-1-name": "Jana", "bday-1-day": "2", "bday-1-month": "12", "bday-1-year": ""}
+
+
+def test_birthdays_page_lists_saved(client, tmp_path):
+    save_birthdays(tmp_path / "birthdays.json", [PETR])
+    r = client.get("/narozeniny")
+    assert r.status_code == 200
+    assert 'value="Petr"' in r.text and 'value="1996"' in r.text
+    assert '<option value="11" selected>listopad</option>' in r.text
+    assert 'name="bday-1-name" value=""' in r.text  # an empty row to add someone without JavaScript
+    assert 'href="/"' in r.text
+
+
+def test_birthdays_page_without_city(client):
+    assert client.get("/narozeniny").status_code == 200
+
+
+def test_birthdays_post_saves_and_redirects(client, tmp_path):
+    r = client.post("/narozeniny", data=BDAY_FORM, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/"
+    assert load_birthdays(tmp_path / "birthdays.json") == (PETR, JANA)
+
+
+def test_birthdays_post_error_keeps_input_and_file(client, tmp_path):
+    path = tmp_path / "birthdays.json"
+    save_birthdays(path, [PETR])
+    r = client.post("/narozeniny", data={"bday-0-name": "Eva", "bday-0-day": "31", "bday-0-month": "4", "bday-0-year": ""})
+    assert r.status_code == 400
+    assert "Vyber platný den a měsíc." in r.text and 'value="Eva"' in r.text
+    assert load_birthdays(path) == (PETR,)

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Narozeniny · Dashboard{% endblock %}
+{% block page_class %}page--narrow{% endblock %}
+{% block content %}
+<header class="top top--settings">
+  <a class="icon-btn" href="/" aria-label="Zpět"><i class="ph ph-arrow-left" aria-hidden="true"></i></a>
+  <h1 class="settings-title">Narozeniny</h1>
+</header>
+
+{% macro bday_row(r, errors) %}
+{% set prefix = "bday-" ~ r.key %}
+<div class="bday-row" data-bday="{{ r.key }}">
+  <div class="bday-row__fields">
+    <input class="input input--plain bday-row__name{% if errors[prefix ~ '-name'] %} input--error{% endif %}"
+           name="{{ prefix }}-name" value="{{ r.name }}" placeholder="Jméno" aria-label="Jméno" autocomplete="off">
+    <div class="input{% if errors[prefix ~ '-date'] %} input--error{% endif %}">
+      <select name="{{ prefix }}-day" aria-label="Den">
+        <option value="">Den</option>
+        {% for d in range(1, 32) %}<option value="{{ d }}"{% if r.day == d|string %} selected{% endif %}>{{ d }}</option>{% endfor %}
+      </select>
+      <i class="ph ph-caret-down" aria-hidden="true"></i>
+    </div>
+    <div class="input{% if errors[prefix ~ '-date'] %} input--error{% endif %}">
+      <select name="{{ prefix }}-month" aria-label="Měsíc">
+        <option value="">Měsíc</option>
+        {% for m in months %}<option value="{{ loop.index }}"{% if r.month == loop.index|string %} selected{% endif %}>{{ m }}</option>{% endfor %}
+      </select>
+      <i class="ph ph-caret-down" aria-hidden="true"></i>
+    </div>
+    <input class="input input--plain{% if errors[prefix ~ '-year'] %} input--error{% endif %}"
+           name="{{ prefix }}-year" value="{{ r.year }}" inputmode="numeric" maxlength="4" placeholder="Rok" aria-label="Rok narození">
+    <button type="button" class="icon-btn icon-btn--small" data-remove="bday" aria-label="Odebrat"><i class="ph ph-x" aria-hidden="true"></i></button>
+  </div>
+  {% for field in ("name", "date", "year") %}{% if errors[prefix ~ '-' ~ field] %}<p class="error">{{ errors[prefix ~ '-' ~ field] }}</p>{% endif %}{% endfor %}
+</div>
+{% endmacro %}
+
+<form class="settings bday-editor" method="post" action="/narozeniny" novalidate>
+  <div class="field">
+    <div class="bday-rows">
+      {% for r in rows %}{{ bday_row(r, errors) }}{% endfor %}
+    </div>
+    <button type="button" class="link-btn link-btn--box" data-add="bday"><i class="ph ph-plus" aria-hidden="true"></i>Přidat člověka</button>
+    <p class="help">Rok je nepovinný. S rokem se ukáže, kolikáté narozeniny slaví.</p>
+  </div>
+
+  <template id="tpl-bday">{{ bday_row({"key": "__B__", "name": "", "day": "", "month": "", "year": ""}, {}) }}</template>
+
+  <button class="btn" type="submit">Uložit</button>
+</form>
+{% endblock %}
+{% block scripts %}<script src="/static/js/birthdays.js" defer></script>{% endblock %}

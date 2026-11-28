@@ -363,6 +363,14 @@ button.icon-btn { border: 0; background: transparent; cursor: pointer; font: inh
 }
 .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* ---------- birthday list editor ---------- */
+.bday-rows { display: flex; flex-direction: column; }
+.bday-row { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.bday-row:first-child { padding-top: 0; }
+.bday-rows + .link-btn { margin-top: 12px; }
+.bday-row__fields { display: grid; grid-template-columns: 76px minmax(0, 1fr) 84px 36px; gap: 8px; align-items: center; }
+.bday-row__name { grid-column: 1 / -1; }
+
 /* ---------- news ---------- */
 .news { display: flex; flex-direction: column; gap: 10px; padding-top: 6px; }
 .news__head { margin-bottom: 0; }
