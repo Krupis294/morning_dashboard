@@ -108,7 +108,7 @@ def create_app(
     def render_birthdays(request: Request, rows: list[dict], errors: dict, status: int = 200):
         # Always one empty row at the end, so a person can be added even without JavaScript.
         next_key = max((int(r["key"]) for r in rows), default=-1) + 1
-        rows = [*rows, {"key": str(next_key), "name": "", "day": "", "month": "", "year": ""}]
+        rows = [*rows, {"key": str(next_key), "id": "", "name": "", "day": "", "month": "", "year": ""}]
         return templates.TemplateResponse(
             request, "birthdays.html", {"rows": rows, "errors": errors, "months": MONTHS_NOMINATIVE},
             status_code=status,

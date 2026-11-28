@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from datetime import date
 
 import pytest
@@ -111,13 +112,14 @@ def test_form_values_sorted_numerically():
     data = {"bday-10-name": "B", "bday-2-name": "A", "bday-2-day": "1"}
     rows = birthdays_form_values(data)
     assert [r["key"] for r in rows] == ["2", "10"]
-    assert rows[0] == {"key": "2", "name": "A", "day": "1", "month": "", "year": ""}
+    assert rows[0] == {"key": "2", "id": "", "name": "A", "day": "1", "month": "", "year": ""}
 
 
 def test_to_values():
-    assert birthdays_to_values([PETR, JANA]) == [
-        {"key": "0", "name": "Petr", "day": "29", "month": "11", "year": "1996"},
-        {"key": "1", "name": "Jana", "day": "2", "month": "12", "year": ""},
+    items = [Birthday("Petr", 29, 11, 1996, "aaaaaaaa"), Birthday("Jana", 2, 12, None, "bbbbbbbb")]
+    assert birthdays_to_values(items) == [
+        {"key": "0", "id": "aaaaaaaa", "name": "Petr", "day": "29", "month": "11", "year": "1996"},
+        {"key": "1", "id": "bbbbbbbb", "name": "Jana", "day": "2", "month": "12", "year": ""},
     ]
 
 
@@ -141,3 +143,50 @@ BAD_YEAR = "Zadej rok od 1900 do 2026, nebo ho nech prázdný."
 ])
 def test_row_errors(row, field, message):
     assert parse_birthdays_form(form(row), TODAY) == (None, {f"bday-0-{field}": message})
+
+
+HEX8 = re.compile(r"^[0-9a-f]{8}$")
+
+
+def test_load_assigns_stable_ids(tmp_path):
+    path = tmp_path / "birthdays.json"
+    eva = {"name": "Eva", "day": 1, "month": 1, "year": None}
+    path.write_text(json.dumps([eva, eva]), encoding="utf-8")
+    first, second = load_birthdays(path), load_birthdays(path)
+    assert [b.id for b in first] == [b.id for b in second]
+    assert first[0].id != first[1].id and all(HEX8.match(b.id) for b in first)
+
+
+def test_load_keeps_valid_ids_and_replaces_bad(tmp_path):
+    path = tmp_path / "birthdays.json"
+    entry = {"name": "Eva", "day": 1, "month": 1, "year": None}
+    path.write_text(json.dumps([{**entry, "id": i} for i in ("aaaaaaaa", "aaaaaaaa", "XYZ", 5)]), encoding="utf-8")
+    ids = [b.id for b in load_birthdays(path)]
+    assert ids[0] == "aaaaaaaa"
+    assert len(set(ids)) == 4 and all(HEX8.match(i) for i in ids)
+
+
+def test_save_writes_ids_and_fills_missing(tmp_path):
+    path = tmp_path / "birthdays.json"
+    save_birthdays(path, [Birthday("Petr", 29, 11, 1996, "aaaaaaaa"), JANA])
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data[0]["id"] == "aaaaaaaa"
+    assert HEX8.match(data[1]["id"]) and data[1]["id"] != "aaaaaaaa"
+    assert [p.name for p in tmp_path.iterdir()] == ["birthdays.json"]
+
+
+def test_roundtrip_keeps_ids(tmp_path):
+    path = tmp_path / "birthdays.json"
+    save_birthdays(path, [PETR, JANA])
+    ids = [b.id for b in load_birthdays(path)]
+    save_birthdays(path, load_birthdays(path))
+    assert [b.id for b in load_birthdays(path)] == ids
+
+
+def test_parse_keeps_row_ids():
+    items, errors = parse_birthdays_form({"bday-0-id": "aaaaaaaa", **form(("Petr", "29", "11", "1996"))}, TODAY)
+    assert errors == {} and items[0].id == "aaaaaaaa"
+
+
+def test_blanked_row_with_id_is_deleted():
+    assert parse_birthdays_form({"bday-0-id": "aaaaaaaa", **form(("", "", "", ""))}, TODAY) == ((), {})

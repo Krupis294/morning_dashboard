@@ -392,3 +392,8 @@ def test_settings_shows_birthday_count(client, tmp_path):
     save_birthdays(tmp_path / "birthdays.json", [PETR, JANA])
     assert "2 lidé" in client.get("/nastaveni").text
     assert "2 lidé" in client.post("/nastaveni", data={**VALID, "watch_hour": "99"}).text
+
+
+def test_birthdays_page_has_row_ids(client, tmp_path):
+    save_birthdays(tmp_path / "birthdays.json", [Birthday("Petr", 29, 11, 1996, "aaaaaaaa")])
+    assert 'name="bday-0-id" value="aaaaaaaa"' in client.get("/narozeniny").text

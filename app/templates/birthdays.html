@@ -10,6 +10,7 @@
 {% macro bday_row(r, errors) %}
 {% set prefix = "bday-" ~ r.key %}
 <div class="bday-row" data-bday="{{ r.key }}">
+  <input type="hidden" name="{{ prefix }}-id" value="{{ r.id }}">
   <div class="bday-row__fields">
     <input class="input input--plain bday-row__name{% if errors[prefix ~ '-name'] %} input--error{% endif %}"
            name="{{ prefix }}-name" value="{{ r.name }}" placeholder="Jméno" aria-label="Jméno" autocomplete="off">
@@ -44,7 +45,7 @@
     <p class="help">Rok je nepovinný. S rokem se ukáže, kolikáté narozeniny slaví.</p>
   </div>
 
-  <template id="tpl-bday">{{ bday_row({"key": "__B__", "name": "", "day": "", "month": "", "year": ""}, {}) }}</template>
+  <template id="tpl-bday">{{ bday_row({"key": "__B__", "id": "", "name": "", "day": "", "month": "", "year": ""}, {}) }}</template>
 
   <button class="btn" type="submit">Uložit</button>
 </form>

@@ -1,10 +1,13 @@
 """The user's birthday list (one JSON file on the server) and who celebrates next."""
 
 import calendar
+import hashlib
 import json
 import logging
 import os
 import re
+import secrets
+import tempfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
@@ -22,7 +25,8 @@ ERR_FUTURE = "Datum narození je v budoucnu."
 
 MAX_NAME = 60
 _FIELDS = ("name", "day", "month", "year")
-_FIELD_RE = re.compile(r"^bday-(\d+)-(name|day|month|year)$")
+_FIELD_RE = re.compile(r"^bday-(\d+)-(id|name|day|month|year)$")
+_ID_RE = re.compile(r"^[0-9a-f]{8}$")
 _YEAR_RE = re.compile(r"^\d{4}$")
 
 
@@ -80,6 +84,52 @@ def _from_json(raw) -> Birthday | None:
     return Birthday(name=name.strip(), day=day, month=month, year=year)
 
 
+def _derived_id(b: Birthday, index: int, taken: set[str]) -> str:
+    """The same file read twice (say, by two open pages) gives the same ids."""
+    attempt = 0
+    while True:
+        seed = f"{b.name}|{b.day}|{b.month}|{b.year}|{index}" + (f"|{attempt}" if attempt else "")
+        new = hashlib.sha1(seed.encode()).hexdigest()[:8]
+        if new not in taken:
+            return new
+        attempt += 1
+
+
+def birthdays_from_json(data) -> tuple[Birthday, ...]:
+    """Valid entries of a JSON list; each keeps its id, or gets one derived from content and position."""
+    if not isinstance(data, list):
+        return ()
+    parsed = [(i, raw, b) for i, raw in enumerate(data) if (b := _from_json(raw)) is not None]
+    taken: set[str] = set()
+    kept: dict[int, str] = {}
+    for i, raw, _ in parsed:
+        raw_id = raw.get("id")
+        if isinstance(raw_id, str) and _ID_RE.match(raw_id) and raw_id not in taken:
+            taken.add(raw_id)
+            kept[i] = raw_id
+    result = []
+    for i, _, b in parsed:
+        new = kept.get(i) or _derived_id(b, i, taken)
+        taken.add(new)
+        result.append(Birthday(b.name, b.day, b.month, b.year, new))
+    return tuple(result)
+
+
+def birthdays_to_json(items: Iterable[Birthday]) -> list[dict]:
+    """Someone without an id (not saved yet) gets a fresh random one."""
+    items = list(items)
+    taken = {b.id for b in items if b.id}
+    data = []
+    for b in items:
+        new = b.id
+        while not new:
+            new = secrets.token_hex(4)
+            new = "" if new in taken else new
+        taken.add(new)
+        data.append({"id": new, "name": b.name, "day": b.day, "month": b.month, "year": b.year})
+    return data
+
+
 def load_birthdays(path: Path) -> tuple[Birthday, ...]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -91,18 +141,17 @@ def load_birthdays(path: Path) -> tuple[Birthday, ...]:
     if not isinstance(data, list):
         log.warning("Cannot read %s: expected a list", path)
         return ()
-    return tuple(b for raw in data if (b := _from_json(raw)) is not None)
+    return birthdays_from_json(data)
 
 
 def save_birthdays(path: Path, items: Iterable[Birthday]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = [
-        {"name": b.name, "day": b.day, "month": b.month, "year": b.year}
-        for b in sorted(items, key=lambda b: (b.month, b.day, b.name))
-    ]
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(tmp, path)
+    data = birthdays_to_json(sorted(items, key=lambda b: (b.month, b.day, b.name)))
+    # A temp file of its own, so two writers never share one.
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, prefix=path.name, suffix=".tmp",
+                                     delete=False) as tmp:
+        tmp.write(json.dumps(data, ensure_ascii=False, indent=2))
+    os.replace(tmp.name, path)
 
 
 def birthdays_form_values(form: Mapping[str, str]) -> list[dict]:
@@ -111,12 +160,12 @@ def birthdays_form_values(form: Mapping[str, str]) -> list[dict]:
     for key, value in form.items():
         if m := _FIELD_RE.match(key):
             rows.setdefault(int(m[1]), {})[m[2]] = value
-    return [{"key": str(i), **{f: row.get(f, "") for f in _FIELDS}} for i, row in sorted(rows.items())]
+    return [{"key": str(i), **{f: row.get(f, "") for f in ("id", *_FIELDS)}} for i, row in sorted(rows.items())]
 
 
 def birthdays_to_values(items: Iterable[Birthday]) -> list[dict]:
     return [
-        {"key": str(i), "name": b.name, "day": str(b.day), "month": str(b.month),
+        {"key": str(i), "id": b.id, "name": b.name, "day": str(b.day), "month": str(b.month),
          "year": "" if b.year is None else str(b.year)}
         for i, b in enumerate(items)
     ]
@@ -149,7 +198,7 @@ def _parse_row(row: dict, today: date) -> tuple[Birthday | None, dict[str, str]]
             errors[f"{prefix}-date"] = ERR_NO_SUCH_DAY.format(year=year)
     if errors:
         return None, errors
-    return Birthday(name=name, day=day, month=month, year=year), {}
+    return Birthday(name=name, day=day, month=month, year=year, id=row["id"].strip()), {}
 
 
 def parse_birthdays_form(form: Mapping[str, str], today: date) -> tuple[tuple[Birthday, ...] | None, dict[str, str]]:

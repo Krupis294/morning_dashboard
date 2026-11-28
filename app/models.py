@@ -1,6 +1,6 @@
 """Plain data types shared across the app."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time
 
 
@@ -78,3 +78,4 @@ class Birthday:
     day: int
     month: int
     year: int | None  # None when the user left the year out
+    id: str = field(default="", compare=False)  # stable across edits; "" for someone not saved yet
