@@ -17,7 +17,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.birthday_merge import CONFLICT_MESSAGE, Merged, base_json, merge, parse_base
 from app.birthdays import (birthdays_form_values, birthdays_lock, birthdays_to_values, load_birthdays,
-                           parse_birthdays_form, save_birthdays)
+                           parse_birthdays_form, read_birthdays, save_birthdays)
 from app.czech import MONTHS_NOMINATIVE, people_count
 from app.departures import DepartureService, DeparturesView, build_departures_view
 from app.dpo import DpoClient
@@ -115,6 +115,8 @@ def create_app(
             request, "birthdays.html",
             {"rows": rows, "errors": errors, "months": MONTHS_NOMINATIVE, "base": base, "notice": notice},
             status_code=status,
+            # Never from cache: going Back to a saved form would resubmit its old base.
+            headers={"Cache-Control": "no-store"},
         )
 
     def departures_view(settings: Settings, now: datetime) -> DeparturesView | None:
@@ -188,8 +190,11 @@ def create_app(
             # Keep the original base: the merge must still be against what this person first saw.
             return render_birthdays(request, birthdays_form_values(form), errors, form.get("base", ""), status=400)
         with birthdays_lock(birthdays_path):
-            theirs = load_birthdays(birthdays_path)
             base = parse_base(form.get("base"))
+            # An unreadable file must not read as "everyone was deleted": merge against what the page showed.
+            theirs = read_birthdays(birthdays_path)
+            if theirs is None:
+                theirs = base or ()
             # Without a base (a page opened before merging existed) the whole list is saved, as before.
             merged = Merged(items, (None,) * len(items)) if base is None else merge(base, items, theirs)
             if not merged.has_conflicts:

@@ -3,6 +3,9 @@
 (() => {
   const editor = document.querySelector(".bday-editor");
   if (!editor) return;
+
+  // A page restored from the back-forward cache holds a stale list; saving it would undo newer changes.
+  window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
   const rows = editor.querySelector(".bday-rows");
 
   function fromTemplate(key) {

@@ -37,7 +37,7 @@
 </div>
 {% endmacro %}
 
-<form class="settings bday-editor" method="post" action="/narozeniny" novalidate>
+<form class="settings bday-editor" method="post" action="/narozeniny" novalidate autocomplete="off">
   <input type="hidden" name="base" value="{{ base }}">
   {% if notice %}<p class="notice" role="alert">{{ notice }}</p>{% endif %}
   <div class="field">

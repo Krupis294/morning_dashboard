@@ -132,18 +132,24 @@ def birthdays_to_json(items: Iterable[Birthday]) -> list[dict]:
     return data
 
 
-def load_birthdays(path: Path) -> tuple[Birthday, ...]:
+def read_birthdays(path: Path) -> tuple[Birthday, ...] | None:
+    """() when there is no file yet, None when there is one that cannot be read."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return ()
     except (OSError, ValueError, RecursionError) as exc:
         log.warning("Cannot read %s: %s", path, exc)
-        return ()
+        return None
     if not isinstance(data, list):
         log.warning("Cannot read %s: expected a list", path)
-        return ()
+        return None
     return birthdays_from_json(data)
+
+
+def load_birthdays(path: Path) -> tuple[Birthday, ...]:
+    """For showing the list: an unreadable file shows as empty instead of breaking the page."""
+    return read_birthdays(path) or ()
 
 
 def save_birthdays(path: Path, items: Iterable[Birthday]) -> None:

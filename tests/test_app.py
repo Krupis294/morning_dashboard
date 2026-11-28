@@ -481,3 +481,27 @@ def test_error_keeps_base(client, tmp_path):
     save_birthdays(tmp_path / "birthdays.json", [PETR, JANA])  # someone saves meanwhile
     r = client.post("/narozeniny", data=bday_form([("", "Eva", "31", "4", "")], base))
     assert r.status_code == 400 and base_of(r.text) == base
+
+
+def test_unreadable_file_during_save_keeps_list(client, tmp_path):
+    path = tmp_path / "birthdays.json"
+    save_birthdays(path, [PETR, JANA])
+    base = base_of(client.get("/narozeniny").text)
+    path.write_text("{broken", encoding="utf-8")  # e.g. a hand edit with a typo, just as someone saves
+    rows = [(e["id"], e["name"], str(e["day"]), str(e["month"]), str(e["year"] or "")) for e in json.loads(base)]
+    r = client.post("/narozeniny", data=bday_form([*rows, ("", "Eva", "1", "1", "")], base), follow_redirects=False)
+    assert r.status_code == 303
+    assert [x.name for x in load_birthdays(path)] == ["Eva", "Petr", "Jana"]
+
+
+def test_birthday_pages_are_not_cached(client, tmp_path):
+    # Going Back to an already saved form must not resubmit its old base (duplicates, lost deletions).
+    assert "no-store" in client.get("/narozeniny").headers["cache-control"]
+    bad = client.post("/narozeniny", data=bday_form([("", "Eva", "31", "4", "")], "[]"))
+    assert bad.status_code == 400 and "no-store" in bad.headers["cache-control"]
+    conflict = _conflict(client, tmp_path / "birthdays.json")
+    assert conflict.status_code == 409 and "no-store" in conflict.headers["cache-control"]
+
+
+def test_birthday_form_is_not_restored(client):
+    assert 'action="/narozeniny" novalidate autocomplete="off"' in client.get("/narozeniny").text
