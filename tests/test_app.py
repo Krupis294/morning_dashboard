@@ -505,3 +505,38 @@ def test_birthday_pages_are_not_cached(client, tmp_path):
 
 def test_birthday_form_is_not_restored(client):
     assert 'action="/narozeniny" novalidate autocomplete="off"' in client.get("/narozeniny").text
+
+
+def _wait_for(condition, seconds=3.0):
+    end = time_mod.monotonic() + seconds
+    while not condition() and time_mod.monotonic() < end:
+        time_mod.sleep(0.02)
+    return condition()
+
+
+def test_news_are_fetched_in_the_background_without_a_visit(tmp_path):
+    c, calls = _make_with_news(tmp_path)
+    with c:  # runs the app's startup and shutdown
+        assert _wait_for((tmp_path / "news.json").exists)
+    assert calls == [1]
+
+
+def test_background_keeps_refreshing_and_survives_errors(tmp_path, monkeypatch):
+    import app.main
+    monkeypatch.setattr(app.main, "NEWS_REFRESH_S", 0.05)
+
+    def boom():
+        raise RuntimeError("unexpected")
+
+    c, calls = _make_with_news(tmp_path, fetch=boom)
+    with c:
+        assert _wait_for(lambda: len(calls) >= 3)
+
+
+def test_background_does_not_fetch_when_news_are_off(tmp_path, monkeypatch):
+    import app.main
+    monkeypatch.setattr(app.main, "NEWS_REFRESH_S", 0.05)
+    c, calls = _make_with_news(tmp_path, show_news=False)
+    with c:
+        time_mod.sleep(0.3)
+    assert calls == []

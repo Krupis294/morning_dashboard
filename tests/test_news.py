@@ -1,12 +1,16 @@
+import itertools
 import logging
+import threading
 import time
+from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
-from app.news import NewsClient, NewsError, build_news_view, get_news, parse_feed, relative_time, thumbnail
+from app.news import (NewsClient, NewsError, NewsService, build_news_view, get_news, parse_feed, relative_time,
+                      thumbnail)
 from tests.factories import THN_IMG, rss, rss_item
 
 
@@ -159,3 +163,55 @@ def test_failure_pauses_retries(tmp_path):
     get_news(other, nothing, NOW)
     get_news(other, nothing, NOW + timedelta(minutes=1))
     assert nothing.calls == 1
+
+
+def test_five_second_dns_stall_does_not_lose_the_feed(monkeypatch):
+    # Production: a dead first DNS server made every request start 5 s late, and the
+    # complete feed was then thrown away for missing a 4 s deadline.
+    clock = itertools.chain([0.0], itertools.repeat(5.2))
+    monkeypatch.setattr("app.news.time", SimpleNamespace(monotonic=lambda: next(clock)))
+    assert _client(lambda r: httpx.Response(200, content=rss([rss_item()]))).fetch().startswith(b"<?xml")
+
+
+def test_slow_feed_shows_cache_now_and_is_stored_for_next_time(tmp_path):
+    release = threading.Event()
+
+    def slow():
+        release.wait(5)
+        return rss([rss_item(title="New")])
+
+    path = tmp_path / "news.json"
+    get_news(path, Fetch(), NOW)
+    service = NewsService(path, slow)
+    later = NOW + timedelta(hours=1)
+    assert not any(a.title == "New" for a in service.articles(later, wait_s=0.1))
+    release.set()
+    service.refresh(later).result(timeout=5)
+    assert [a.title for a in service.articles(later, wait_s=1)] == ["New"]
+
+
+def test_only_one_fetch_runs_at_a_time(tmp_path):
+    release = threading.Event()
+    calls = []
+
+    def slow():
+        calls.append(1)
+        release.wait(5)
+        return rss([rss_item()])
+
+    service = NewsService(tmp_path / "news.json", slow)
+    running = service.refresh(NOW)
+    for _ in range(3):
+        service.articles(NOW, wait_s=0.05)
+    release.set()
+    running.result(timeout=5)
+    assert calls == [1]
+
+
+def test_unexpected_error_still_shows_cached_articles(tmp_path):
+    def boom():
+        raise RuntimeError("unexpected")
+
+    path = tmp_path / "news.json"
+    get_news(path, Fetch(), NOW)
+    assert len(NewsService(path, boom).articles(NOW + timedelta(hours=1), wait_s=1)) == 1

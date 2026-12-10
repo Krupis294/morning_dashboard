@@ -2,10 +2,12 @@
 
 import logging
 import os
-from concurrent.futures import ThreadPoolExecutor
+import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from dataclasses import asdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -22,7 +24,7 @@ from app.czech import MONTHS_NOMINATIVE, people_count
 from app.departures import DepartureService, DeparturesView, build_departures_view
 from app.dpo import DpoClient
 from app.forecast_cache import get_forecast
-from app.news import NewsClient, build_news_view, cached_news, get_news
+from app.news import NewsClient, NewsService, build_news_view
 from app.models import Settings
 from app.openmeteo import OpenMeteoClient, OpenMeteoError
 from app.settings_store import (load_settings, parse_settings_form, save_settings, stops_form_values,
@@ -35,6 +37,9 @@ SEARCH_ERROR = "Hledání teď nefunguje."
 _CITY_FIELDS = ("city_name", "city_admin1", "city_country", "city_latitude", "city_longitude", "city_timezone")
 MINUTE_STEPS = range(0, 60, 5)
 NEWS_WAIT_S = 4.0  # the page never waits longer than this for the news feed
+# In the background the feed is refreshed before a visit would find it stale (30 min).
+NEWS_REFRESH_S = 5 * 60
+NEWS_REFRESH_AGE = timedelta(minutes=20)
 DEFAULT_TZ = "Europe/Prague"  # for the birthday page before a city is set
 
 
@@ -78,12 +83,31 @@ def create_app(
     departures: DepartureService | None = None,
     news_fetch: Callable[[], bytes] | None = None,
 ) -> FastAPI:
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    settings_path = data_dir / "settings.json"
+    news = NewsService(data_dir / "news.json", news_fetch) if news_fetch is not None else None
+
+    def keep_news_fresh(stop: threading.Event) -> None:
+        while True:
+            try:
+                if load_settings(settings_path).show_news:
+                    news.refresh(clock(), NEWS_REFRESH_AGE).result()
+            except Exception:  # keep trying, whatever happened
+                log.exception("Background news refresh failed")
+            if stop.wait(NEWS_REFRESH_S):
+                return
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        stop = threading.Event()
+        if news is not None:
+            threading.Thread(target=keep_news_fresh, args=(stop,), name="news-refresh", daemon=True).start()
+        yield
+        stop.set()
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
     templates = Jinja2Templates(directory=BASE_DIR / "templates")
-    settings_path = data_dir / "settings.json"
     cache_path = data_dir / "forecast.json"
-    news_path = data_dir / "news.json"
     birthdays_path = data_dir / "birthdays.json"
     background = ThreadPoolExecutor(max_workers=4, thread_name_prefix="page")
 
@@ -129,27 +153,21 @@ def create_app(
     def dashboard(request: Request):
         settings = load_settings(settings_path)
         view = deps = None
-        news = ()
+        articles = ()
         if settings.location is not None:
             now = clock()
             # Departures run alongside the weather so a slow source does not add up.
             pending = background.submit(departures_view, settings, now)
-            pending_news = None
-            if settings.show_news and news_fetch is not None:
-                pending_news = background.submit(get_news, news_path, news_fetch, now)
+            show_news = settings.show_news and news is not None
+            if show_news:
+                news.refresh(now)
             result = get_forecast(settings.location, cache_path, client.forecast, now)
             view = build_dashboard_view(settings, result, now, load_birthdays(birthdays_path))
             deps = pending.result()
-            if pending_news is not None:
-                try:
-                    articles = pending_news.result(timeout=NEWS_WAIT_S)
-                except TimeoutError:
-                    articles = cached_news(news_path)
-                except Exception:  # articles are optional: never let them break the page
-                    log.exception("News section failed")
-                    articles = ()
-                news = build_news_view(articles, now)
-        return templates.TemplateResponse(request, "dashboard.html", {"view": view, "departures": deps, "news": news})
+            if show_news:
+                articles = build_news_view(news.articles(now, NEWS_WAIT_S), now)
+        return templates.TemplateResponse(request, "dashboard.html",
+                                          {"view": view, "departures": deps, "news": articles})
 
     @app.get("/favicon.ico", include_in_schema=False)
     def favicon():

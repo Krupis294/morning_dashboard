@@ -5,9 +5,11 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -29,6 +31,9 @@ IMAGE_HOST = "blogger.googleusercontent.com"
 THUMB_SIZE = "w240-h136-c"
 MAX_AGE = timedelta(minutes=30)
 RETRY_AFTER = timedelta(minutes=5)
+# Generous on purpose: the page does not wait for this (see NewsService), and a dead DNS
+# server alone can delay a request by 5 s or more.
+FETCH_TIMEOUT_S = 20.0
 SHOWN = 5
 LOCAL_TZ = ZoneInfo("Europe/Prague")
 # Blogger serves any size when the size segment before the file name is replaced.
@@ -121,7 +126,7 @@ def parse_feed(xml: bytes) -> tuple[Article, ...]:
 
 
 class NewsClient:
-    def __init__(self, http: httpx.Client, url: str = FEED_URL, timeout: float = 4.0):
+    def __init__(self, http: httpx.Client, url: str = FEED_URL, timeout: float = FETCH_TIMEOUT_S):
         self._http = http
         self._url = url
         self._timeout = timeout
@@ -209,6 +214,35 @@ def get_news(
         return cache.articles
     _write_cache(cache_path, _Cache(xml.decode("utf-8", "replace"), now, None, ()))
     return articles
+
+
+class NewsService:
+    """Keeps the cached feed fresh. One fetch at a time, on its own thread: a slow feed never
+    holds up the page, and whatever arrives late is stored for the next visit."""
+
+    def __init__(self, cache_path: Path, fetch: Callable[[], bytes]):
+        self._cache_path = cache_path
+        self._fetch = fetch
+        self._lock = threading.Lock()
+        self._running: Future | None = None
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="news")
+
+    def refresh(self, now: datetime, max_age: timedelta = MAX_AGE) -> Future:
+        """Fetch if the cache is older than max_age; joins a fetch that is already running."""
+        with self._lock:
+            if self._running is None or self._running.done():
+                self._running = self._pool.submit(get_news, self._cache_path, self._fetch, now, max_age)
+            return self._running
+
+    def articles(self, now: datetime, wait_s: float) -> tuple[Article, ...]:
+        """Fresh articles if they are ready within wait_s, else the cached ones."""
+        try:
+            return self.refresh(now).result(timeout=wait_s)
+        except TimeoutError:
+            pass  # still fetching; the result will be there next time
+        except Exception:  # articles are optional: never let them break the page
+            log.exception("News refresh failed")
+        return cached_news(self._cache_path)
 
 
 @dataclass(frozen=True)
